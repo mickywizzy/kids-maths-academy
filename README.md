@@ -1,0 +1,69 @@
+# Reception Maths Academy
+
+Voice-guided maths games for children aged 3 to 7. *Little Steps Today, Big Achievements Tomorrow.*
+
+## What's inside
+
+- **8 games:** Counting, Numbers, Adding, Taking away, Number bonds, Shapes, Patterns, More or fewer, plus a 10-question **Daily challenge**.
+- **Clear recorded voice:** every question, number and bit of praise is a pre-recorded neural-voice clip (`audio/`). It sounds the same on every phone, works offline, and reads each question aloud, so children who can't read yet can still play. If the clips can't load, the app falls back to the device's own voice.
+- **Made for small hands:** big buttons, picture answers, tap-to-count objects (each tap says the number), and gentle second chances. After two misses, the owl shows the answer and counts it out together.
+- **Adapts to each child:** each player picks an animal and an age (3–7). Each game has 3 levels and moves up or down on its own:
+  - Level 1 (ages 3–4): numbers to 5, pictures, 3 choices.
+  - Level 2 (age 5): numbers to 10, pictures plus number sentences, 4 choices.
+  - Level 3 (ages 6–7): numbers to 20, written sums, counting in 2s/5s/10s, sides of shapes.
+- **Song time** for breaks: 8 public-domain sing-alongs (Happy Birthday with the child's name, Jingle Bells, We Wish You a Merry Christmas, Twinkle Twinkle, Old MacDonald, Row Row Row Your Boat, Mary Had a Little Lamb, London Bridge). A built-in band plays (music box, bass, soft chords, shaker) while the words light up karaoke-style and the owl dances in a themed scene. It's on the menu any time, and the owl suggests a song break after every third game.
+- **Grown-ups area** (behind a times-table question): progress per child, settings (voice, auto-read, sound effects), age changes, reset and delete.
+- **Private:** no accounts, no adverts, no tracking. Progress stays on the device (`localStorage`).
+- **Installable and offline:** it's a Progressive Web App (PWA), so it can be added to a home screen and works without internet.
+
+## Put it on GitHub Pages
+
+1. Create a repository (for example `kids-maths-academy`) and upload **everything in this folder** (keep the folder structure).
+2. In the repository: **Settings → Pages → Build and deployment → Source: Deploy from a branch**, choose `main` and `/ (root)`, then **Save**.
+3. After a minute the app is live at `https://<your-username>.github.io/kids-maths-academy/`.
+
+## Install on the children's phones and tablets
+
+Open the GitHub Pages link once while online, then:
+
+- **Android (Chrome):** menu ⋮ → **Install app** (or **Add to Home screen**).
+- **iPhone / iPad (Safari):** Share → **Add to Home Screen**.
+
+It then opens full screen like a normal app and works offline.
+
+**Later, for the app stores:** paste the GitHub Pages link into [PWABuilder](https://www.pwabuilder.com) to generate an Android package for Google Play (and an iOS project), or wrap the folder with [Capacitor](https://capacitorjs.com). No code changes are needed.
+
+## Making changes
+
+| Task | How |
+|---|---|
+| Change or add spoken phrases | Edit `CLIPS` in `tools/build_voice.py`, then run it (see the top of that file). It rewrites `audio/*.mp3` and `js/clips.js`. |
+| After changing **any** file | Run `node tools/build_sw.js` so installed copies download the update. |
+| Add or change a song | Edit `js/songs.js`: each note is `syllable/NOTE/beats` (see the comment at the top). Only use public-domain songs. Then run `node tests/songs.test.js`. |
+| Check the questions | `node tests/questions.test.js` (generates 72,000 questions and checks each, plus every voice clip). |
+| Full browser test | Start `python3 -m http.server 8765` in this folder, then `node tests/e2e.js` (needs Playwright). |
+| App icons | `node tools/make_icons.js` (needs Playwright). |
+
+## Files
+
+```
+index.html            page structure
+styles.css            look and layout
+js/app.js             screens, game flow, progress, grown-ups area
+js/questions.js       question generator for every game and level
+js/songs.js           Song time: song notes and words, and the synthesised band
+js/voice.js           voice clip player, device-voice fallback, sound effects, confetti
+js/art.js             all illustrations (owl, animals, objects, shapes) as SVG
+js/clips.js           spoken text for each clip (generated)
+audio/                121 voice clips (MP3, about 1.2 MB in total)
+sw.js                 offline cache (generated)
+manifest.webmanifest  install settings
+icons/, fonts/        app icons; Fredoka font (SIL Open Font Licence, see fonts/OFL.txt)
+tools/, tests/        build scripts and tests (not needed by the app itself)
+```
+
+## Credits
+
+- Voice: generated with the open-source [Kokoro-82M](https://github.com/hexgrad/kokoro) text-to-speech model (Apache 2.0), voice "Heart".
+- Font: [Fredoka](https://fonts.google.com/specimen/Fredoka), SIL Open Font Licence 1.1.
+- Illustrations: original artwork drawn in code for this app.

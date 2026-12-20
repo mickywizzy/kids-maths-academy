@@ -1,0 +1,110 @@
+"""Generates the app's voice clips with the Kokoro neural TTS model (run once at build time).
+Usage: python build_voice.py <kokoro-v1.0.onnx> <voices-v1.0.bin> [--all]
+Only missing clips are generated unless --all is given.
+Writes audio/*.mp3 and js/clips.js (id -> text, also used for the device-voice fallback)."""
+import sys, os, json, subprocess, tempfile
+import numpy as np, soundfile as sf
+from kokoro_onnx import Kokoro
+
+VOICE, SPEED, LANG = "af_heart", 0.9, "en-us"
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+WORDS = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty".split()
+CLIPS = {f"n{i}": w.capitalize() + "." for i, w in enumerate(WORDS)}
+CLIPS["n4"] = "four."  # clearer onset than "Four." in recognition tests
+CLIPS.update({"n25": "Twenty-five.", "n30": "Thirty.", "n35": "Thirty-five.", "n40": "Forty.", "n45": "Forty-five.",
+              "n50": "Fifty.", "n60": "Sixty.", "n70": "Seventy.", "n80": "Eighty.", "n90": "Ninety.", "n100": "One hundred."})
+OBJECTS = {"apple": "apples", "orange": "oranges", "star": "stars", "balloon": "balloons",
+           "fish": "fish", "chick": "chicks", "flower": "flowers", "ball": "footballs"}
+for k, pl in OBJECTS.items():
+    CLIPS[f"count_{k}"] = f"How many {pl} can you count?"
+SHAPES = ["circle", "square", "triangle", "rectangle", "oval", "star", "heart", "pentagon", "hexagon"]
+for s in SHAPES:
+    CLIPS[f"find_{s}"] = f"Can you find the {s}?"
+    CLIPS[f"is_{s}"] = f"This is the {s}."
+CLIPS.update({
+    "hello": "Hello! Who is playing today?",
+    "new_player": "Hello, new friend! Pick your animal.",
+    "choose_game": "Choose a game to play!",
+    "intro_counting": "Let's count!",
+    "intro_numbers": "Let's play with numbers!",
+    "intro_addition": "Let's add!",
+    "intro_subtraction": "Let's take away!",
+    "intro_bonds": "Let's make number bonds!",
+    "intro_shapes": "Let's find shapes!",
+    "intro_patterns": "Let's spot patterns!",
+    "intro_compare": "Let's compare!",
+    "intro_daily": "Daily challenge! Ten questions. Let's go!",
+    "tap_to_count": "Tap each one to count.",
+    "find_number": "Can you find the number",
+    "next_number": "Which number comes next?",
+    "before_number": "Which number comes before?",
+    "one_more": "What is one more than",
+    "one_less": "What is one less than",
+    "what_is": "What is",
+    "add": "add",
+    "take_away": "take away",
+    "altogether": "How many altogether?",
+    "left": "How many are left?",
+    "to_make": "How many more to make",
+    "sides": "How many sides does this shape have?",
+    "pattern_next": "What comes next in the pattern?",
+    "more": "Which group has more?",
+    "fewer": "Which group has fewer?",
+    "more_same": "Which group has more? Or are they the same?",
+    "bigger": "Which number is bigger?",
+    "smaller": "Which number is smaller?",
+    "praise1": "Brilliant!", "praise2": "Well done!", "praise3": "Fantastic!", "praise4": "Super star!",
+    "praise5": "Amazing!", "praise6": "You got it!", "praise7": "Excellent!", "praise8": "Great job!",
+    "streak3": "Three in a row! Amazing!",
+    "streak5": "Five in a row! You are a maths star!",
+    "try1": "Not quite. Try again!", "try2": "Oops! Have another go!", "try3": "Nearly! Try once more.",
+    "reveal": "Good try! The answer is",
+    "reveal_this": "Good try! Here is the answer.",
+    "count_together": "Let's count together.",
+    "same": "They are the same!",
+    "round_done": "You finished! Well done!",
+    "you_got": "You got",
+    "stars_word": "stars!",
+    "star_word": "star!",
+    # Song time
+    "songs_menu": "Song time! Pick a song to sing.",
+    "song_break": "You have worked so hard! Time for a song break?",
+    "song_done": "Lovely singing! Pick another song.",
+})
+SONGS = {"birthday": "Happy Birthday", "twinkle": "Twinkle, Twinkle, Little Star", "jingle": "Jingle Bells",
+         "wewish": "We Wish You a Merry Christmas", "macdonald": "Old MacDonald", "rowboat": "Row, Row, Row Your Boat",
+         "mary": "Mary Had a Little Lamb", "london": "London Bridge"}
+for k, t in SONGS.items():
+    CLIPS[f"sing_{k}"] = f"Let's sing {t}!"
+
+def trim(a, sr, thr=0.012, pad=0.04):
+    idx = np.where(np.abs(a) > thr)[0]
+    if len(idx) == 0: return a
+    s = max(0, idx[0] - int(pad * sr)); e = min(len(a), idx[-1] + int(pad * 1.5 * sr))
+    a = a[s:e].copy(); f = int(0.01 * sr)
+    a[:f] *= np.linspace(0, 1, f); a[-f:] *= np.linspace(1, 0, f)
+    return a
+
+def main(model, voices):
+    k = Kokoro(model, voices)
+    out = os.path.join(ROOT, "audio"); os.makedirs(out, exist_ok=True)
+    redo = "--all" in sys.argv
+    for cid, text in CLIPS.items():
+        if not redo and os.path.exists(os.path.join(out, cid + ".mp3")):
+            continue
+        a, sr = k.create(text, voice=VOICE, speed=SPEED, lang=LANG)
+        a = trim(a, sr)
+        rms = np.sqrt(np.mean(a[np.abs(a) > 0.02] ** 2)) if np.any(np.abs(a) > 0.02) else 0.1
+        a = np.clip(a * (0.16 / rms), -0.97, 0.97)      # even loudness across clips
+        with tempfile.NamedTemporaryFile(suffix=".wav") as t:
+            sf.write(t.name, a, sr)
+            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", t.name, "-ac", "1", "-ar", "24000",
+                            "-codec:a", "libmp3lame", "-b:a", "48k", os.path.join(out, cid + ".mp3")], check=True)
+        print(cid, round(len(a) / sr, 2))
+    with open(os.path.join(ROOT, "js", "clips.js"), "w") as f:
+        f.write("/* Generated by tools/build_voice.py - voice clip id -> spoken text */\n")
+        f.write("const CLIPS = " + json.dumps(CLIPS, indent=0) + ";\n")
+
+if __name__ == "__main__":
+    main(sys.argv[1], sys.argv[2])

@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Reception Maths Academy</title>
+<meta name="claude:search" content="A voice-guided maths game app for children aged 3 to 7 with a friendly owl mascot. Children count, add, take away, find shapes, spot patterns and compare groups by tapping big picture buttons while a recorded voice reads every question. Bright cartoon style, like an early-years learning app.">
+<meta name="description" content="Voice-guided maths games for children aged 3 to 7: counting, numbers, adding, taking away, number bonds, shapes, patterns and comparing.">
+<meta name="theme-color" content="#6c5ce7">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Maths Academy">
+<link rel="preload" href="fonts/fredoka.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="scene" aria-hidden="true">
+  <div class="cloud c1"></div><div class="cloud c2"></div><div class="cloud c3"></div>
+  <svg class="hills" viewBox="0 0 1200 200" preserveAspectRatio="none"><path d="M0 120C200 40 380 60 560 120S920 170 1200 90V200H0z" fill="#9be08f"/><path d="M0 160C240 100 420 120 640 160S1000 190 1200 140V200H0z" fill="#6fcf6a"/></svg>
+</div>
+
+<main id="app">
+  <!-- Splash: the first tap also unlocks sound on phones -->
+  <section id="splash" class="screen active">
+    <div class="splash-owl" data-owl="hero"></div>
+    <h1 class="title">Reception <span>Maths</span> Academy</h1>
+    <p class="tagline">Little Steps Today, Big Achievements Tomorrow.</p>
+    <button class="btn btn-big btn-green pulse" id="startBtn" data-icon="play">Let's play!</button>
+    <p class="fine">Ages 3–7 · Spoken instructions · No ads · No accounts · Works offline</p>
+  </section>
+
+  <!-- Who is playing? -->
+  <section id="players" class="screen">
+    <header class="bar"><span></span><button class="iconbtn" id="parentBtn" aria-label="Grown-ups area" data-icon="lock"></button></header>
+    <div class="hero"><div data-owl="mini"></div><p class="bubble">Who is playing today?</p></div>
+    <div id="playerList" class="player-grid"></div>
+  </section>
+
+  <!-- New player -->
+  <section id="newplayer" class="screen">
+    <header class="bar"><button class="iconbtn" data-go="players" aria-label="Back" data-icon="back"></button><h2>New player</h2><span></span></header>
+    <div class="card form">
+      <label class="lbl" for="pname">Name</label>
+      <input id="pname" maxlength="14" autocomplete="off" placeholder="Child's name">
+      <p class="lbl">Pick an animal</p>
+      <div id="avatarPick" class="avatar-pick" role="radiogroup" aria-label="Animal"></div>
+      <p class="lbl">How old?</p>
+      <div id="agePick" class="age-pick" role="radiogroup" aria-label="Age"></div>
+      <button class="btn btn-big btn-green" id="savePlayer" data-icon="check">Let's go!</button>
+    </div>
+  </section>
+
+  <!-- Choose a game -->
+  <section id="menu" class="screen">
+    <header class="bar">
+      <button class="iconbtn" data-go="players" aria-label="Change player" data-icon="back"></button>
+      <div class="who" id="menuWho"></div>
+      <div class="stars" id="menuStars"></div>
+    </header>
+    <div class="hero"><div data-owl="mini"></div><p class="bubble">Choose a game to play!</p></div>
+    <button class="daily" id="dailyBtn"><span class="daily-ic"></span><span><b>Daily challenge</b><small>10 mixed questions</small></span></button>
+    <button class="songs-banner" id="songsBtn"><span class="sb-ic"></span><span><b>Song time</b><small>Take a break and sing along</small></span></button>
+    <div id="topicGrid" class="topic-grid"></div>
+  </section>
+
+  <!-- Song time: pick a song -->
+  <section id="songs" class="screen">
+    <header class="bar"><button class="iconbtn" data-go="menu" aria-label="Back to games" data-icon="back"></button><h2>Song time</h2><span class="iconbtn ghost"></span></header>
+    <div class="hero"><div data-owl="mini"></div><p class="bubble">Pick a song to sing!</p></div>
+    <div id="songList"></div>
+  </section>
+
+  <!-- Sing along -->
+  <section id="sing" class="screen">
+    <header class="bar"><button class="iconbtn" data-go="songs" aria-label="Back to songs" data-icon="back"></button><h2 id="singTitle"></h2><span class="iconbtn ghost"></span></header>
+    <div class="stage" id="stage">
+      <div class="props" id="props"></div>
+      <div class="dancer" data-owl="dance"></div>
+      <div class="prop-main" id="propMain"></div>
+    </div>
+    <div class="lyrics" id="lyrics" aria-live="off">
+      <p class="lnow" id="lineNow"></p>
+      <p class="lnext" id="lineNext"></p>
+    </div>
+    <div class="namebox" id="nameBox" hidden>
+      <label for="bdayName">Birthday name</label><input id="bdayName" maxlength="14" autocomplete="off">
+    </div>
+    <div class="song-ctrl">
+      <button class="iconbtn" id="songRestart" aria-label="Start again" data-icon="again"></button>
+      <button class="playbig" id="songPlay" aria-label="Play"></button>
+      <button class="iconbtn" id="songNext" aria-label="Next song" data-icon="next"></button>
+    </div>
+    <div class="song-end" id="songEnd" hidden>
+      <button class="btn btn-big btn-green" id="songAgain" data-icon="again">Sing again</button>
+      <button class="btn btn-big" data-go="songs" data-icon="music">More songs</button>
+      <button class="btn btn-big" data-go="menu" data-icon="home">Back to maths</button>
+    </div>
+  </section>
+
+  <!-- Play -->
+  <section id="play" class="screen">
+    <header class="bar">
+      <button class="iconbtn" id="quitBtn" aria-label="Back to games" data-icon="home"></button>
+      <div class="dots" id="dots" aria-label="Progress"></div>
+      <div class="stars" id="playStars"></div>
+    </header>
+    <div class="qrow">
+      <button class="owlbtn" id="owlBtn" aria-label="Hear the question again"><span data-owl="play"></span></button>
+      <p class="bubble" id="prompt" aria-live="polite"></p>
+      <button class="iconbtn speak" id="speakBtn" aria-label="Hear the question again" data-icon="speaker"></button>
+    </div>
+    <div id="visual" class="visual"></div>
+    <div id="answers" class="answers"></div>
+    <button class="btn btn-next" id="nextBtn" hidden aria-label="Next question" data-icon="next"></button>
+  </section>
+
+  <!-- Round complete -->
+  <section id="done" class="screen">
+    <div class="done-card card">
+      <div class="trophy"></div>
+      <div class="big-stars" id="bigStars"></div>
+      <h2 id="doneTitle">Well done!</h2>
+      <p id="doneText"></p>
+      <div class="row">
+        <button class="btn btn-big btn-green" id="againBtn" data-icon="again">Play again</button>
+        <button class="btn btn-big" data-go="menu" data-icon="home">More games</button>
+      </div>
+      <button class="btn btn-big btn-songs" id="doneSongs" data-icon="music">Song time</button>
+    </div>
+  </section>
+
+  <!-- Grown-ups area -->
+  <section id="parent" class="screen">
+    <header class="bar"><button class="iconbtn" data-go="players" aria-label="Back" data-icon="back"></button><h2>Grown-ups</h2><span></span></header>
+    <div class="card">
+      <h3>Settings</h3>
+      <label class="switch"><input type="checkbox" id="setVoice"><span>Spoken voice</span></label>
+      <label class="switch"><input type="checkbox" id="setAuto"><span>Read each question aloud automatically</span></label>
+      <label class="switch"><input type="checkbox" id="setSfx"><span>Sound effects</span></label>
+      <p class="muted" id="voiceNote"></p>
+    </div>
+    <div id="reports"></div>
+    <div class="card">
+      <h3>Install on a phone or tablet</h3>
+      <button class="btn" id="installBtn" hidden data-icon="plus">Install app</button>
+      <p><b>Android (Chrome):</b> open the menu ⋮ and tap <i>Install app</i> or <i>Add to Home screen</i>.</p>
+      <p><b>iPhone / iPad (Safari):</b> tap Share, then <i>Add to Home Screen</i>.</p>
+      <p class="muted">Once installed it opens full screen and works without internet.</p>
+    </div>
+    <p class="fine">Progress is stored on this device only. No accounts, no advertising, no data collection.</p>
+  </section>
+</main>
+
+<div id="gate" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="gateQ">
+  <div class="card">
+    <h3>Grown-ups only</h3>
+    <p id="gateQ"></p>
+    <input id="gateA" inputmode="numeric" pattern="[0-9]*" autocomplete="off" aria-label="Answer">
+    <div class="row"><button class="btn" id="gateCancel">Cancel</button><button class="btn btn-green" id="gateOk">Open</button></div>
+  </div>
+</div>
+<div id="ask" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="askText">
+  <div class="card">
+    <p id="askText"></p>
+    <div class="row"><button class="btn" id="askNo">Cancel</button><button class="btn btn-green" id="askYes">Yes</button></div>
+  </div>
+</div>
+<div id="toast" role="status"></div>
+<canvas id="confetti" aria-hidden="true"></canvas>
+
+<script src="js/clips.js"></script>
+<script src="js/art.js"></script>
+<script src="js/voice.js"></script>
+<script src="js/questions.js"></script>
+<script src="js/songs.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

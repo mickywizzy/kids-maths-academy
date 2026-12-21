@@ -150,6 +150,8 @@
   for (const k in IC) sprite += sym('i-' + k, IC[k], '0 0 24 24');
 
   const holder = document.createElement('div');
+  const grad = (id, a, b, c) => `<radialGradient id="${id}" cx="35%" cy="30%" r="80%"><stop offset="0" stop-color="${a}"/><stop offset=".6" stop-color="${b}"/><stop offset="1" stop-color="${c}"/></radialGradient>`;
+  sprite += grad('g-copper', '#f3b98a', '#c97a3d', '#9a5524') + grad('g-silver', '#ffffff', '#cfd6de', '#9aa5b1') + grad('g-gold', '#fff1b0', '#e3b341', '#b8861b');
   holder.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true"><defs>${sprite}</defs></svg>`;
   document.body.prepend(holder.firstChild);
 
@@ -164,6 +166,40 @@
     pentagon: c => `<polygon points="${regular(50, 53, 42, 5)}" fill="${c}"/>`,
     hexagon: c => `<polygon points="${regular(50, 50, 42, 6, 0)}" fill="${c}"/>`
   };
+
+
+  /* Play money: simplified coins and notes with the real colours, shapes and relative sizes */
+  const COINS = {
+    uk: { 1: [20.3, 0, 'copper', '1p'], 2: [25.9, 0, 'copper', '2p'], 5: [18, 0, 'silver', '5p'], 10: [24.5, 0, 'silver', '10p'],
+      20: [21.4, 7, 'silver', '20p'], 50: [27.3, 7, 'silver', '50p'], 100: [23.4, 12, 'gold/silver', '£1'], 200: [28.4, 0, 'gold/silver', '£2'] },
+    gh: { 5: [18, 0, 'silver', '5', 'Gp'], 10: [21, 0, 'silver', '10', 'Gp'], 20: [23.5, 0, 'silver', '20', 'Gp'], 50: [25, 0, 'gold', '50', 'Gp'],
+      100: [26, 0, 'silver/gold', '1', 'Cedi'], 200: [27.5, 0, 'gold/silver', '2', 'Cedis'] }
+  };
+  const NOTES = { uk: { 500: ['#2bb3a8', '£5'], 1000: ['#ef8a2e', '£10'], 2000: ['#8b5cc7', '£20'] },
+    gh: { 500: ['#7a5cc4', 'GH₵5'], 1000: ['#d9473a', 'GH₵10'], 2000: ['#e08a2a', 'GH₵20'], 5000: ['#4f8a3a', 'GH₵50'] } };
+  const INK = { copper: '#5a2e0f', silver: '#3f4a57', gold: '#6b4a00' };
+  function coinInner(cur, v) {
+    const [mm, sides, metal, label, sub] = COINS[cur][v];
+    const r = 46 * mm / 28.4, [outer, inner] = metal.split('/');
+    const edge = sides ? `<polygon points="${regular(50, 50, r, sides)}"` : `<circle cx="50" cy="50" r="${r}"`;
+    let g = `${edge} fill="url(#g-${outer})" stroke="rgba(0,0,0,.28)" stroke-width="2" stroke-linejoin="round"/>`;
+    if (inner) g += `<circle cx="50" cy="50" r="${r * 0.7}" fill="url(#g-${inner})" stroke="rgba(0,0,0,.18)" stroke-width="1.5"/>`;
+    else g += `<circle cx="50" cy="50" r="${r * 0.82}" fill="none" stroke="rgba(0,0,0,.14)" stroke-width="1.5" stroke-dasharray="2 3"/>`;
+    const ink = INK[inner || outer], fs = r * (label.length > 3 ? 0.55 : label.length > 2 ? 0.7 : 0.82);
+    g += `<text x="50" y="${50 + fs * (sub ? 0.18 : 0.35)}" text-anchor="middle" font-family="Fredoka,sans-serif" font-weight="700" font-size="${fs}" fill="${ink}">${label}</text>`;
+    if (sub) g += `<text x="50" y="${50 + r * 0.62}" text-anchor="middle" font-family="Fredoka,sans-serif" font-weight="600" font-size="${r * 0.3}" fill="${ink}">${sub}</text>`;
+    return { vb: '0 0 100 100', body: g };
+  }
+  function noteInner(cur, v) {
+    const [c, label] = NOTES[cur][v], word = cur === 'uk' ? 'POUNDS' : 'CEDIS';
+    const body = `<rect x="2" y="2" width="166" height="92" rx="10" fill="${c}"/><rect x="9" y="9" width="152" height="78" rx="6" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2"/>
+      <path d="M12 70q20-12 40 0t40 0 40 0 36 0" stroke="#fff" stroke-opacity=".25" stroke-width="3" fill="none"/><path d="M12 80q20-12 40 0t40 0 40 0 36 0" stroke="#fff" stroke-opacity=".18" stroke-width="3" fill="none"/>
+      <circle cx="44" cy="44" r="25" fill="#fff" fill-opacity=".35"/><polygon points="${starPts(44, 45, 14, 6)}" fill="#fff" fill-opacity=".8"/>
+      <text x="117" y="56" text-anchor="middle" font-family="Fredoka,sans-serif" font-weight="700" font-size="${Math.min(38, 138 / label.length)}" fill="#fff">${label}</text>
+      <text x="117" y="78" text-anchor="middle" font-family="Fredoka,sans-serif" font-weight="600" font-size="11" fill="#fff" fill-opacity=".9" letter-spacing="1">${word}</text>`;
+    return { vb: '0 0 170 96', body };
+  }
+  const moneyInner = (cur, v) => (NOTES[cur][v] ? noteInner(cur, v) : coinInner(cur, v));
 
   window.Art = {
     obj: (name, color, extra = '') => `<svg class="obj" viewBox="0 0 100 100" aria-hidden="true"${extra}><use href="#o-${name}"${color ? ` style="--c:${color}"` : ''}/></svg>`,
@@ -188,6 +224,7 @@
           <path d="M60 22 94 25v15" stroke="#ffc928" stroke-width="2.4" fill="none" stroke-linecap="round"/><circle cx="94" cy="42" r="4" fill="#ffc928"/></g>
       </g></svg>`,
     topicIcon(topic) {
+      const nest = (cur, v, x, y, w, h) => { const m = moneyInner(cur, v); return `<svg x="${x}" y="${y}" width="${w}" height="${h}" viewBox="${m.vb}">${m.body}</svg>`; };
       const u = (o, x, y, s, c) => `<use href="#o-${o}" x="${x}" y="${y}" width="${s}" height="${s}"${c ? ` style="--c:${c}"` : ''}/>`;
       const T = {
         counting: u('apple', 2, 34, 34) + u('apple', 33, 34, 34) + u('apple', 64, 34, 34) + '<text x="50" y="26" text-anchor="middle" class="ti-t">1 2 3</text>',
@@ -198,10 +235,16 @@
         shapes: `<polygon points="${regular(30, 60, 26, 3)}" fill="#3cc47c"/><rect x="52" y="44" width="38" height="38" rx="3" fill="#2fa8ff"/><circle cx="60" cy="30" r="17" fill="#ff5a5f"/>`,
         patterns: ['#ff5a5f', '#2fa8ff', '#ff5a5f', '#2fa8ff'].map((c, i) => `<circle cx="${12 + i * 20}" cy="52" r="9" fill="${c}"/>`).join('') + '<text x="91" y="61" text-anchor="middle" class="ti-op" style="font-size:26px">?</text>',
         compare: [0, 1, 2, 3].map(i => `<circle cx="28" cy="${82 - i * 17}" r="8" fill="#8b5cf6"/>`).join('') + [0, 1].map(i => `<circle cx="72" cy="${82 - i * 17}" r="8" fill="#ff8a3d"/>`).join('') + '<text x="50" y="62" text-anchor="middle" class="ti-op" style="font-size:28px">&gt;</text>',
-        daily: u('trophy', 10, 10, 80)
+        daily: u('trophy', 10, 10, 80),
+        money_uk: nest('uk', 1000, 2, 14, 74, 42) + nest('uk', 100, 30, 46, 50, 50) + nest('uk', 20, 2, 54, 40, 40),
+        money_gh: nest('gh', 1000, 2, 14, 74, 42) + nest('gh', 100, 30, 46, 50, 50) + nest('gh', 50, 2, 54, 40, 40),
+        tracing: '<path d="M30 30C40 10 76 12 74 38 72 56 52 58 48 58 60 58 80 64 78 86 76 112 36 114 28 96" fill="none" stroke="#c9d6ea" stroke-width="12" stroke-linecap="round"/><path d="M30 30C40 10 76 12 74 38 72 56 52 58 48 58" fill="none" stroke="#8b5cf6" stroke-width="12" stroke-linecap="round"/><circle cx="30" cy="30" r="7" fill="#3cc47c"/><circle cx="48" cy="58" r="9" fill="#ffc928" stroke="#fff" stroke-width="3"/>'
       };
       return `<svg class="ticon" viewBox="0 0 100 100" aria-hidden="true">${T[topic]}</svg>`;
     },
+    money(cur, v) { const m = moneyInner(cur, v); return `<svg class="money ${NOTES[cur][v] ? 'note' : 'coin'}" viewBox="${m.vb}" aria-hidden="true">${m.body}</svg>`; },
+    isNote: (cur, v) => !!NOTES[cur][v],
+    COINS, NOTES,
     SHAPES: Object.keys(SHAPES), AVATARS: Object.keys(AV)
   };
 })();

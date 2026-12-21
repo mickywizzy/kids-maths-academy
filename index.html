@@ -31,6 +31,7 @@
     <p class="tagline">Little Steps Today, Big Achievements Tomorrow.</p>
     <button class="btn btn-big btn-green pulse" id="startBtn" data-icon="play">Let's play!</button>
     <p class="fine">Ages 3–7 · Spoken instructions · No ads · No accounts · Works offline</p>
+    <p class="fine ver" id="verSplash"></p>
   </section>
 
   <!-- Who is playing? -->
@@ -59,11 +60,14 @@
     <header class="bar">
       <button class="iconbtn" data-go="players" aria-label="Change player" data-icon="back"></button>
       <div class="who" id="menuWho"></div>
-      <div class="stars" id="menuStars"></div>
+      <button class="stars" id="menuStars" aria-label="Sticker book"></button>
     </header>
     <div class="hero"><div data-owl="mini"></div><p class="bubble">Choose a game to play!</p></div>
     <button class="daily" id="dailyBtn"><span class="daily-ic"></span><span><b>Daily challenge</b><small>10 mixed questions</small></span></button>
-    <button class="songs-banner" id="songsBtn"><span class="sb-ic"></span><span><b>Song time</b><small>Take a break and sing along</small></span></button>
+    <div class="banners">
+      <button class="songs-banner" id="songsBtn"><span class="sb-ic"></span><span><b>Song time</b><small>Sing along</small></span></button>
+      <button class="songs-banner sticker-banner" id="stickersBtn"><span class="sb-ic"></span><span><b>Stickers</b><small id="stickerCount"></small></span></button>
+    </div>
     <div id="topicGrid" class="topic-grid"></div>
   </section>
 
@@ -133,6 +137,23 @@
     </div>
   </section>
 
+  <!-- Sticker book -->
+  <section id="stickers" class="screen">
+    <header class="bar"><button class="iconbtn" data-go="menu" aria-label="Back to games" data-icon="back"></button><h2>Sticker book</h2><span class="iconbtn ghost"></span></header>
+    <div class="card sticker-progress"><p id="stickerNext"></p><div class="meter"><i id="stickerMeter"></i></div></div>
+    <div id="stickerGrid" class="sticker-grid"></div>
+  </section>
+
+  <!-- Rest time (screen-time limit reached) -->
+  <section id="rest" class="screen">
+    <div class="rest-card card">
+      <div class="rest-owl" data-owl="sleep"></div><div class="zzz" aria-hidden="true"><span>z</span><span>z</span><span>Z</span></div>
+      <h2>Time for a rest!</h2>
+      <p>Great work today. See you later!</p>
+      <button class="btn" id="restUnlock" data-icon="lock">Grown-ups</button>
+    </div>
+  </section>
+
   <!-- Grown-ups area -->
   <section id="parent" class="screen">
     <header class="bar"><button class="iconbtn" data-go="players" aria-label="Back" data-icon="back"></button><h2>Grown-ups</h2><span></span></header>
@@ -141,6 +162,11 @@
       <label class="switch"><input type="checkbox" id="setVoice"><span>Spoken voice</span></label>
       <label class="switch"><input type="checkbox" id="setAuto"><span>Read each question aloud automatically</span></label>
       <label class="switch"><input type="checkbox" id="setSfx"><span>Sound effects</span></label>
+      <label class="switch"><input type="checkbox" id="setUK"><span>Show the UK money game (pounds and pence)</span></label>
+      <label class="switch"><input type="checkbox" id="setGH"><span>Show the Ghana money game (cedis and pesewas)</span></label>
+      <label class="selrow" for="setLimit"><span>Play-time limit</span>
+        <select id="setLimit"><option value="0">Off</option><option value="10">10 minutes</option><option value="15">15 minutes</option><option value="20">20 minutes</option><option value="30">30 minutes</option><option value="45">45 minutes</option><option value="60">1 hour</option></select></label>
+      <p class="muted">With a limit, the owl suggests a song break halfway, then shows a rest screen. Only a grown-up can unlock it. The timer starts again after a 30-minute break.</p>
       <p class="muted" id="voiceNote"></p>
     </div>
     <div id="reports"></div>
@@ -152,6 +178,7 @@
       <p class="muted">Once installed it opens full screen and works without internet.</p>
     </div>
     <p class="fine">Progress is stored on this device only. No accounts, no advertising, no data collection.</p>
+    <p class="fine ver" id="verParent"></p>
   </section>
 </main>
 
@@ -169,14 +196,17 @@
     <div class="row"><button class="btn" id="askNo">Cancel</button><button class="btn btn-green" id="askYes">Yes</button></div>
   </div>
 </div>
+<div id="stickerPop" class="sticker-pop" hidden aria-live="polite"><div class="sp-card"><div id="stickerPopArt"></div><b>New sticker!</b></div></div>
 <div id="toast" role="status"></div>
 <canvas id="confetti" aria-hidden="true"></canvas>
 
+<script src="js/version.js"></script>
 <script src="js/clips.js"></script>
 <script src="js/art.js"></script>
 <script src="js/voice.js"></script>
 <script src="js/questions.js"></script>
 <script src="js/songs.js"></script>
+<script src="js/trace.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

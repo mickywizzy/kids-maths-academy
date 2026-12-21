@@ -59,6 +59,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await makePlayer(p, 'Ama', 3, 4); await sleep(500); await shot(p, '03-menu');
   const topics = await p.$$eval('#topicGrid .tile span:nth-child(2)', s => s.map(x => x.textContent));
   for (let i = 1; i <= topics.length; i++) {
+    if (topics[i - 1] === 'Write numbers') continue;   // tracing has its own test (features.e2e.js)
     await playTopic(p, i, `s1-${i}-${topics[i - 1].replace(/\s/g, '')}`, i % 2 === 1);
     if (i === 1) await shot(p, '04-done');
     await p.click('#done [data-go="menu"]'); await p.waitForSelector('#menu.active');
@@ -67,6 +68,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await p.click('#menu [data-go="players"]'); await p.waitForSelector('#players.active'); await sleep(300); await shot(p, '05-players');
   await p.click('#playerList .pcard.add'); await makePlayer(p, 'Kwame', 5, 7);
   for (let i = 1; i <= topics.length; i++) {
+    if (topics[i - 1] === 'Write numbers') continue;
     await p.click(`#topicGrid .tile:nth-child(${i})`); await p.waitForSelector('#play.active'); await sleep(700);
     await shot(p, `s3-${i}`);
     await p.click('#quitBtn'); await p.waitForSelector('#menu.active');

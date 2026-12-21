@@ -1,6 +1,7 @@
 // Run: node tests/questions.test.js  — generates thousands of questions and checks each one.
 const fs = require('fs'), path = require('path');
 const Q = require('../js/questions.js');
+const TRACE = require('../js/trace.js');
 const src = fs.readFileSync(path.join(__dirname, '../js/clips.js'), 'utf8');
 const CLIPS = JSON.parse(src.slice(src.indexOf('{'), src.lastIndexOf('}') + 1));
 const audioDir = path.join(__dirname, '../audio');
@@ -11,6 +12,8 @@ for (const t of Q.TOPICS) {
   need.add('intro_' + t.id);
   for (let s = 1; s <= 3; s++) for (let k = 0; k < 3000; k++) {
     const q = Q.make(t.id, s);
+    [...q.say, ...Q.revealSay(q)].forEach(id => need.add(id));
+    if (t.id === 'tracing') { if (!TRACE.strokes(q.visual.n).strokes.every(st => st.pts.length > 10)) fail('trace strokes', q); continue; }
     const vals = q.options.map(o => o.value);
     if (!vals.includes(q.answer)) fail(`${t.id}/${s}: answer not in options`, q);
     if (new Set(vals).size !== vals.length) fail(`${t.id}/${s}: duplicate options`, q);
@@ -22,11 +25,14 @@ for (const t of Q.TOPICS) {
     if (V.type === 'sub' && (V.b < 1 || V.b > V.a)) fail('sub range', q);
     if (q.reveal === 'count' && Number(q.answer) > 20) fail('count reveal > 20', q);
     if (s === 1 && q.options.length > 3 && q.options[0].kind !== 'group') fail('stage 1 should offer 3 choices', q);
+    if (q.visual.type === 'money') { const sum = q.visual.items.reduce((a, b) => a + b, 0); if (String(sum) !== q.answer) fail('money total mismatch', q); }
+    if (q.visual.type === 'change' && String(q.visual.paid - q.visual.price) !== q.answer) fail('change mismatch', q);
+    if (t.id.startsWith('money') && q.options.some(o => o.kind === 'amount' && Number(o.value) <= 0)) fail('non-positive amount option', q);
   }
 }
 for (const id of need) {
   if (!CLIPS[id]) fail('missing clip text: ' + id);
   if (!fs.existsSync(path.join(audioDir, id + '.mp3'))) fail('missing audio file: ' + id);
 }
-console.log(fails ? `${fails} failures` : `OK: 72,000 questions checked, ${need.size} voice clips referenced and present`);
+console.log(fails ? `${fails} failures` : `OK: ${Q.TOPICS.length * 9000} questions checked, ${need.size} voice clips referenced and present`);
 process.exit(fails ? 1 : 0);

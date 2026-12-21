@@ -8,7 +8,8 @@
   const AGE_STAGE = { 3: 1, 4: 1, 5: 2, 6: 3, 7: 3 };
   const PRAISE = ['praise1', 'praise2', 'praise3', 'praise4', 'praise5', 'praise6', 'praise7', 'praise8'];
   const TRY = ['try1', 'try2', 'try3'];
-  const BACK = { newplayer: 'players', menu: 'players', play: 'menu', done: 'menu', parent: 'players', songs: 'menu', sing: 'songs' };
+  const BACK = { newplayer: 'players', menu: 'players', play: 'menu', done: 'menu', parent: 'players', songs: 'menu', sing: 'songs', stickers: 'menu' };
+  const NS = 'http://www.w3.org/2000/svg';
   const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   /* ---------- Saved data ---------- */
@@ -20,7 +21,8 @@
     let d = null;
     try { d = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
     if (!d || !Array.isArray(d.players)) d = freshData();
-    d.settings = Object.assign({ voice: true, sfx: true, auto: true }, d.settings);
+    d.settings = Object.assign({ voice: true, sfx: true, auto: true, uk: true, gh: true, limit: 0 }, d.settings);
+    d.session = Object.assign({ used: 0, last: 0, hinted: false }, d.session);
     if (!d.migrated) {                              // bring over progress from the first version of the app
       d.migrated = true;
       try {
@@ -47,10 +49,13 @@
 
   /* ---------- Static decoration ---------- */
   document.querySelectorAll('[data-icon]').forEach(b => b.insertAdjacentHTML('afterbegin', Art.icon(b.dataset.icon)));
-  document.querySelectorAll('[data-owl]').forEach(o => { o.innerHTML = Art.owl(); });
+  document.querySelectorAll('[data-owl]').forEach(o => { o.innerHTML = Art.owl(o.dataset.owl === 'sleep' ? 'sleep' : ''); });
   document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => { Voice.sfx('tap'); show(b.dataset.go); }));
   document.querySelector('.daily-ic').innerHTML = Art.topicIcon('daily');
-  document.querySelector('.sb-ic').innerHTML = Art.icon('music');
+  $('verSplash').textContent = 'Version ' + APP_VERSION;
+  $('verParent').textContent = 'Reception Maths Academy · version ' + APP_VERSION;
+  document.querySelector('#songsBtn .sb-ic').innerHTML = Art.icon('music');
+  document.querySelector('#stickersBtn .sb-ic').innerHTML = Art.obj('star', '#fff');
   document.querySelector('#done .trophy').innerHTML = Art.obj('trophy');
 
   /* ---------- Screens ---------- */
@@ -81,7 +86,7 @@
   $('startBtn').addEventListener('click', () => {
     Voice.unlock(); Voice.sfx('pop');
     Voice.preload(['hello', 'new_player', 'choose_game', ...PRAISE, ...TRY, 'reveal', ...Object.keys(window.CLIPS || {})]);
-    show(data.players.length ? 'players' : 'newplayer');
+    show(timeUp() ? 'rest' : data.players.length ? 'players' : 'newplayer');
   });
 
   /* Who is playing */
@@ -136,7 +141,10 @@
     const who = $('menuWho'); who.innerHTML = Art.avatar(player.avatar); const s = el('span'); s.textContent = player.name; who.append(s);
     $('menuStars').innerHTML = starHTML(player.stars);
     const grid = $('topicGrid'); grid.replaceChildren();
+    const left = STICKERS.length - stickersOwned(player);
+    $('stickerCount').textContent = stickersOwned(player) + ' of ' + STICKERS.length;
     Q.TOPICS.forEach(t => {
+      if ((t.id === 'money_uk' && !data.settings.uk) || (t.id === 'money_gh' && !data.settings.gh)) return;
       const stage = rec(player, t.id).stage;
       const b = el('button', 'tile', Art.topicIcon(t.id) + `<span>${t.name}</span><span class="lvl" aria-label="Level ${stage} of 3">${[1, 2, 3].map(i => Art.icon('star', 'ic' + (i <= stage ? ' on' : ''))).join('')}</span>`);
       b.style.setProperty('--tc', t.colour); b.style.setProperty('--tc-d', shade(t.colour));
@@ -153,7 +161,7 @@
 
   function startRound(topic) {
     const daily = topic === 'daily';
-    const ids = Q.TOPICS.map(t => t.id);
+    const ids = Q.DAILY;
     round = { topic, daily, total: daily ? 10 : 5, i: 0, score: 0, streak: 0, results: [],
       order: daily ? [...Q.shuffle(ids), ...Q.shuffle(ids)].slice(0, 10) : null };
     $('playStars').innerHTML = starHTML(player.stars);
@@ -164,6 +172,7 @@
   function nextQuestion(intro) {
     clearTimeout(autoTimer);
     if (round.i >= round.total) return finish();
+    if (timeUp()) return show('rest');
     const t = round.daily ? round.order[round.i] : round.topic;
     const stage = rec(player, t).stage;
     for (let k = 0; k < 6; k++) { q = Q.make(t, stage); const key = JSON.stringify([q.prompt, q.visual, q.answer]); if (key !== lastKey) { lastKey = key; break; } }
@@ -187,9 +196,11 @@
     const my = qToken;
     if (!data.settings.auto && !manual) {            // auto-read off: wait for the speaker button
       if (q.visual.type === 'sub') setTimeout(() => my === qToken && markGone(), 700);
+      if (q.visual.type === 'trace') setTimeout(() => traceDemo(my), 500);
       return;
     }
-    const items = q.say.map(id => (id === 'take_away' && q.visual.type === 'sub') ? { id, onStart: markGone } : id);
+    const items = q.say.map(id => (id === 'take_away' && q.visual.type === 'sub') ? { id, onStart: markGone }
+      : (id === 'watch_me' && q.visual.type === 'trace') ? { id, onStart: () => traceDemo(my) } : id);
     if (intro) items.unshift({ id: intro, gap: 0.35 });
     if (!manual && q.topic === 'counting' && round.i === 0 && q.stage < 3) items.push('tap_to_count');
     $('speakBtn').classList.add('talking');
@@ -277,23 +288,36 @@
       v.append(el('div', 'vshape', Art.shape(V.shape, V.colour, V.rot)));
     } else if (V.type === 'pattern') {
       const p = el('div', 'pattern');
-      V.seq.forEach(t => p.append(el('span', null, Art.obj(t.obj, t.colour))));
+      V.seq.forEach(t => p.append(el('span', null, t.shape ? Art.shape(t.shape, t.colour, 0) : Art.obj(t.obj, t.colour))));
       p.append(el('span', 'slot', '?'));
       v.append(p);
       const n = V.seq.length + 1;
       layoutFn = () => { const { w, h } = box(); const one = fit(n, 1, w, h, 96), two = fit(Math.ceil(n / 2), 2, w, h, 96);
         const s = Math.max(one, two); setOS(s); p.style.maxWidth = (s >= one ? n : Math.ceil(n / 2)) * s * 1.14 + 'px'; };
+    } else if (V.type === 'money') {
+      const r = el('div', 'mrow');
+      V.items.forEach(m => { const b = el('button', 'mon', Art.money(V.cur, m)); b.setAttribute('aria-label', Q.CUR[V.cur].fmt(m)); b.onclick = () => { Voice.sfx('pop'); Voice.say(Q.CUR[V.cur].sayAmt(m)); }; r.append(b); });
+      v.append(r);
+      const units = V.items.reduce((a, m) => a + (Art.isNote(V.cur, m) ? 1.9 : 1.1), 0);
+      layoutFn = () => { const { w, h } = box(); setOS(Math.max(fit(units, 1, w, h, 120), fit(Math.ceil(units / 2), 2, w, h, 120))); };
+    } else if (V.type === 'change') {
+      const C = Q.CUR[V.cur];
+      v.insertAdjacentHTML('beforeend', `<div class="shop"><div class="shop-item">${Art.obj(V.obj, V.obj === 'balloon' ? '#ff4f7b' : V.obj === 'flower' ? '#ff6fb5' : null)}<span class="price">${C.fmt(V.price)}</span></div>
+        <div class="shop-pay"><small>You pay</small>${Art.money(V.cur, V.paid)}</div></div>`);
+    } else if (V.type === 'trace') {
+      renderTrace(v, V);
     } else if (V.type === 'compare') {
       const c = el('div', 'compare'); const groups = [];
       [['L', V.left], ['R', V.right]].forEach(([side, n]) => {
         const b = el('button', 'gbtn'); b.dataset.value = side;
         if (V.mode === 'num') { b.append(el('span', 'num', String(n))); b.setAttribute('aria-label', String(n)); }
+        else if (V.mode === 'money') { b.innerHTML = Art.money(V.cur, n); b.setAttribute('aria-label', Q.CUR[V.cur].fmt(n)); }
         else { const g = el('div', 'grp'); for (let i = 0; i < n; i++) g.append(el('span', null, Art.obj(V.obj, V.colour))); b.append(g); groups.push(g); b.setAttribute('aria-label', n + ' ' + V.obj); }
         b.onclick = () => answer(b, side);
         c.append(b);
       });
       v.append(c);
-      if (V.mode !== 'num') layoutFn = () => {
+      if (V.mode === 'objects') layoutFn = () => {
         const { w, h } = box(); const n = Math.max(V.left, V.right), w2 = (w - 14) / 2 - 28, h2 = h - 28;
         let best = 0, bc = 1; for (let k = 1; k <= 5; k++) { const s = fit(k, Math.ceil(n / k), w2, h2, 80); if (s > best) { best = s; bc = k; } }
         groups.forEach(g => cols(g, bc)); setOS(best);
@@ -303,6 +327,13 @@
 
   function renderAnswers() {
     const a = $('answers'); a.replaceChildren();
+    if (q.visual.type === 'trace') {
+      a.hidden = false; a.style.setProperty('--n', 1);
+      const t = el('div', 'tools');
+      const clear = el('button', 'btn', Art.icon('again') + 'Start again'); clear.onclick = () => { Voice.sfx('tap'); clearTrace(true); };
+      const watch = el('button', 'btn', Art.icon('play') + 'Watch again'); watch.onclick = () => { Voice.sfx('tap'); replay(); };
+      t.append(clear, watch); a.append(t); return;
+    }
     const opts = q.options.filter(o => o.kind !== 'group');
     a.hidden = !opts.length;
     a.style.setProperty('--n', opts.length);
@@ -311,6 +342,8 @@
       if (o.kind === 'num') { b.textContent = o.label; b.classList.add('k' + (i % 4)); }
       else if (o.kind === 'shape') b.innerHTML = Art.shape(o.shape, o.colour, o.rot);
       else if (o.kind === 'item') b.innerHTML = Art.obj(o.obj, o.colour);
+      else if (o.kind === 'money') b.innerHTML = Art.money(o.cur, o.v);
+      else if (o.kind === 'amount') { b.textContent = o.label; b.classList.add('amt', 'k' + (i % 4)); }
       else if (o.kind === 'same') { b.classList.add('same'); b.innerHTML = '= Same'; }
       b.setAttribute('aria-label', o.label || o.value);
       b.dataset.value = o.value;
@@ -330,6 +363,7 @@
   function recordFirst(ok) {
     const r = rec(player, q.topic);
     r.attempts++; if (ok) r.correct++; r.last = Date.now(); player.last = Date.now();
+    const h = today(player); h.q++; if (ok) h.c++;
     r.recent.push(ok ? 1 : 0); if (r.recent.length > 10) r.recent.shift();
     const sum = k => r.recent.slice(-k).reduce((s, x) => s + x, 0);
     if (r.recent.length >= 8 && sum(8) >= 7 && r.stage < 3) { r.stage++; r.recent = []; setTimeout(() => { toast('Level up! ⭐ Level ' + r.stage); Voice.sfx('levelup'); }, 900); }
@@ -343,7 +377,8 @@
     const my = qToken, first = tries === 0;
     btn.classList.add('correct');
     targets().forEach(t => { if (t !== btn) t.disabled = true; });
-    if (first) { recordFirst(true); round.score++; round.streak++; player.stars++; save(); flyStar(btn); }
+    let gotSticker = false;
+    if (first) { recordFirst(true); round.score++; round.streak++; gotSticker = addStar(); flyStar(btn); }
     else round.streak = 0;
     round.results[round.i] = first ? 'ok' : 'miss';
     renderDots();
@@ -352,7 +387,8 @@
     let p = round.streak === 5 ? 'streak5' : round.streak === 3 ? 'streak3' : null;
     if (!p) { do { p = Q.pick(PRAISE); } while (p === lastPraise); lastPraise = p; }
     setTimeout(() => { if (my === qToken) nextBtn.hidden = false; }, 500);
-    Voice.say([p]).then(ok => { if (ok && my === qToken) autoTimer = setTimeout(advance, 900); });
+    if (gotSticker) { stickerPop(); p = [p, 'new_sticker']; }
+    Voice.say([].concat(p)).then(ok => { if (ok && my === qToken) autoTimer = setTimeout(advance, gotSticker ? 1600 : 900); });
   }
 
   function wrong(btn) {
@@ -404,7 +440,8 @@
   function finish() {
     const { score, total } = round;
     roundsDone++;
-    const suggest = roundsDone % 3 === 0;            // every third round, the owl suggests a song break
+    let suggest = roundsDone % 3 === 0;              // every third round, the owl suggests a song break
+    if (data.settings.limit && !data.session.hinted && data.session.used >= data.settings.limit * 30) { suggest = true; data.session.hinted = true; save(); }
     const pct = score / total, stars = pct >= 0.9 ? 3 : pct >= 0.6 ? 2 : 1;
     show('done');
     $('bigStars').innerHTML = [1, 2, 3].map(i => Art.icon('star', 'ic' + (i <= stars ? ' on' : ''))).join('');
@@ -475,7 +512,7 @@
     Voice.stop();
     if (!from) { built = SONGS.build(curSong(), songName()); band.load(built); noteIdx = -1; lineIdx = -1; }
     $('songEnd').hidden = true;
-    band.play(from, () => { cancelAnimationFrame(raf); raf = 0; pausedAt = 0; setPlayIcon(false); showLine(0); $('songEnd').hidden = false; Voice.say(['song_done']); });
+    band.play(from, () => { cancelAnimationFrame(raf); raf = 0; pausedAt = 0; setPlayIcon(false); showLine(0); if (timeUp()) return show('rest'); $('songEnd').hidden = false; Voice.say(['song_done']); });
     setPlayIcon(true);
     cancelAnimationFrame(raf); raf = requestAnimationFrame(tick);
   }
@@ -523,6 +560,171 @@
   $('songNext').addEventListener('click', () => { Voice.sfx('tap'); songIdx = (songIdx + 1) % SONGS.LIST.length; show('sing'); });
   $('bdayName').addEventListener('change', () => { if (!band.playing) { pausedAt = 0; built = SONGS.build(curSong(), songName()); band.load(built); showLine(0); } });
 
+
+  /* ---------- Daily history (for the grown-ups chart) ---------- */
+  const pad = n => String(n).padStart(2, '0');
+  const dayKey = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  function today(p) {
+    p.history = p.history || {};
+    const k = dayKey(new Date());
+    if (!p.history[k]) {
+      p.history[k] = { q: 0, c: 0, m: 0 };
+      const keys = Object.keys(p.history).sort(); while (keys.length > 60) delete p.history[keys.shift()];
+    }
+    return p.history[k];
+  }
+  function progressChart(p) {
+    const wrap = el('div');
+    const days = []; for (let i = 13; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); days.push(d); }
+    const rows = days.map(d => (p.history && p.history[dayKey(d)]) || { q: 0, c: 0, m: 0 });
+    const max = Math.max(5, ...rows.map(r => r.q));
+    const week = rows.slice(7).reduce((a, r) => ({ q: a.q + r.q, c: a.c + r.c, m: a.m + r.m }), { q: 0, c: 0, m: 0 });
+    wrap.append(el('h4', null, 'Last 14 days'));
+    wrap.append(el('p', 'muted', `This week: ${Math.round(week.m / 60)} minutes played · ${week.q} questions · ${week.q ? Math.round(week.c / week.q * 100) : 0}% right first time`));
+    wrap.append(el('div', 'chart', rows.map((r, i) => `<div title="${days[i].toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}: ${r.q} questions"><i style="height:${(r.q - r.c) / max * 100}%"></i><i class="ok" style="height:${r.c / max * 100}%"></i></div>`).join('')));
+    wrap.append(el('div', 'chart-labels', days.map((d, i) => `<span>${i % 2 === 0 || i === 13 ? d.toLocaleDateString('en-GB', { weekday: 'narrow' }) : ''}</span>`).join('')));
+    wrap.append(el('div', 'legend', '<span><b style="background:var(--green)"></b>Right first time</span><span><b style="background:#ffc58f"></b>Needed another try</span>'));
+    return wrap;
+  }
+  function skillsBox(p) {
+    const name = id => Q.TOPICS.find(t => t.id === id).name;
+    const stats = Object.entries(p.topics).filter(([id, r]) => r.attempts >= 5 && Q.TOPICS.some(t => t.id === id)).map(([id, r]) => [id, r.correct / r.attempts]);
+    const weak = stats.filter(x => x[1] < 0.7).sort((a, b) => a[1] - b[1]).map(x => name(x[0]));
+    const strong = stats.filter(x => x[1] >= 0.9).sort((a, b) => b[1] - a[1]).map(x => name(x[0]));
+    return el('div', 'skills', `<div><h4>Practise next</h4>${weak.length ? weak.join(', ') : 'Nothing yet. Keep playing!'}</div><div><h4>Doing well</h4>${strong.length ? strong.join(', ') : 'Not enough answers yet.'}</div>`);
+  }
+
+  /* ---------- Play-time limit ---------- */
+  const GAP = 30 * 60 * 1000;                     // a 30-minute break restarts the timer
+  function timeUp() {
+    const lim = data.settings.limit; if (!lim) return false;
+    if (Date.now() - data.session.last > GAP) return false;
+    return data.session.used >= lim * 60;
+  }
+  let ticks = 0;
+  setInterval(() => {
+    if (document.visibilityState !== 'visible' || !['play', 'sing', 'songs', 'done', 'menu', 'stickers'].includes(current)) return;
+    const now = Date.now(), S = data.session;
+    if (now - S.last > GAP) { S.used = 0; S.hinted = false; }
+    S.used += 5; S.last = now;
+    if (player) today(player).m += 5;
+    if (++ticks % 6 === 0) save();
+    if (timeUp() && ['menu', 'songs', 'done', 'stickers'].includes(current)) { save(); show('rest'); }
+  }, 5000);
+  enter.rest = () => { Voice.say(['rest_time']); };
+  $('restUnlock').addEventListener('click', () => openGate(() => { data.session.used = 0; data.session.hinted = false; save(); show(player ? 'menu' : 'players'); }));
+
+  /* ---------- Sticker book ---------- */
+  const STAR_PER_STICKER = 10;
+  const STICKERS = [['a', 'lion'], ['o', 'apple'], ['a', 'panda'], ['o', 'star', '#ffc928'], ['o', 'cake'], ['a', 'elephant'], ['o', 'balloon', '#ff4f7b'], ['o', 'chick'],
+    ['a', 'frog'], ['o', 'fish', '#2fa8ff'], ['o', 'tree'], ['a', 'rabbit'], ['o', 'flower', '#ff6fb5'], ['o', 'boat'], ['a', 'cat'], ['o', 'cow'], ['o', 'duck'],
+    ['a', 'bear'], ['o', 'sheep'], ['o', 'ball'], ['a', 'monkey'], ['o', 'orange'], ['o', 'note', '#8b5cf6'], ['o', 'trophy']];
+  const stickerArt = ([k, n, c]) => (k === 'a' ? Art.avatar(n) : Art.obj(n, c));
+  const stickersOwned = p => Math.min(STICKERS.length, Math.floor((p ? p.stars : 0) / STAR_PER_STICKER));
+  function addStar() {                            // returns true when this star unlocks a new sticker
+    const before = stickersOwned(player); player.stars++; save();
+    return stickersOwned(player) > before;
+  }
+  function stickerPop() {
+    const n = stickersOwned(player) - 1;
+    $('stickerPopArt').innerHTML = stickerArt(STICKERS[n]);
+    const pop = $('stickerPop'); pop.hidden = false; Voice.sfx('levelup');
+    Confetti.burst(innerWidth / 2, innerHeight / 2, 70, 1.3);
+    clearTimeout(pop._t); pop._t = setTimeout(() => { pop.hidden = true; }, 2600);
+  }
+  $('stickersBtn').addEventListener('click', () => { Voice.sfx('tap'); show('stickers'); });
+  $('menuStars').addEventListener('click', () => { Voice.sfx('tap'); show('stickers'); });
+  enter.stickers = () => {
+    if (!player) return show('players');
+    const own = stickersOwned(player), grid = $('stickerGrid'); grid.replaceChildren();
+    STICKERS.forEach((st, i) => {
+      const b = el('button', 'stk' + (i < own ? '' : ' locked'), stickerArt(st));
+      b.setAttribute('aria-label', i < own ? st[1] + ' sticker' : 'Locked sticker');
+      b.onclick = () => { if (i >= own) return; Voice.sfx('pop'); b.classList.remove('bounce'); void b.offsetWidth; b.classList.add('bounce'); };
+      grid.append(b);
+    });
+    const into = player.stars % STAR_PER_STICKER;
+    $('stickerNext').textContent = own >= STICKERS.length ? 'You have every sticker! Amazing!' : `${STAR_PER_STICKER - into} more ${STAR_PER_STICKER - into === 1 ? 'star' : 'stars'} for your next sticker!`;
+    $('stickerMeter').style.width = (own >= STICKERS.length ? 100 : into / STAR_PER_STICKER * 100) + '%';
+    Voice.say(['stickers']);
+  };
+
+  /* ---------- Writing numbers (tracing) ---------- */
+  let tr = null;
+  function renderTrace(v, V) {
+    const T = TRACE.strokes(V.n);
+    const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', `-14 -6 ${T.width + 28} 152`); svg.setAttribute('class', 'trace');
+    svg.setAttribute('aria-label', 'Trace the number ' + V.n);
+    let h = '';
+    T.strokes.forEach(st => { h += `<path class="tr-guide" transform="translate(${st.dx} 0)" d="${st.d}"/>`; });
+    T.strokes.forEach(st => { h += `<path class="tr-dash" transform="translate(${st.dx} 0)" d="${st.d}"/>`; });
+    T.strokes.forEach((st, i) => {
+      const [x, y] = st.pts[0], [x2, y2] = st.pts[Math.min(5, st.pts.length - 1)], a = Math.atan2(y2 - y, x2 - x) * 180 / Math.PI;
+      h += `<polygon class="tr-arrow" points="0,-5 9,0 0,5" transform="translate(${x} ${y}) rotate(${a}) translate(11 0)"/>`;
+      h += `<g class="tr-start"><circle cx="${x}" cy="${y}" r="7.5"/><text x="${x}" y="${y + 3.2}" text-anchor="middle">${T.strokes.length > 1 ? i + 1 : ''}</text></g>`;
+    });
+    h += '<g class="tr-ink"></g><path class="tr-demo" d=""/><circle class="tr-pen" r="7" cx="-99" cy="-99"/>';
+    svg.innerHTML = h;
+    v.append(svg);
+    tr = { svg, T, hits: T.strokes.map(st => st.pts.map(() => false)), drawn: 0, near: 0, line: null, last: null, ready: false, anim: 0 };
+    const pt = e => { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); };
+    svg.addEventListener('pointerdown', e => {
+      if (locked) return;
+      if (!tr.ready) { stopDemo(); tr.ready = true; }
+      svg.setPointerCapture(e.pointerId);
+      tr.line = document.createElementNS(NS, 'polyline'); svg.querySelector('.tr-ink').append(tr.line); tr.last = null;
+      const p = pt(e); addInk(p.x, p.y);
+    });
+    svg.addEventListener('pointermove', e => { if (!tr.line) return; const p = pt(e); addInk(p.x, p.y); });
+    const up = () => { if (!tr.line) return; tr.line = null; checkTrace(); };
+    svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', up);
+  }
+  function addInk(x, y) {
+    const steps = tr.last ? Math.max(1, Math.ceil(Math.hypot(x - tr.last[0], y - tr.last[1]) / 3)) : 1;
+    for (let k = 1; k <= steps; k++) {
+      const px = tr.last ? tr.last[0] + (x - tr.last[0]) * k / steps : x, py = tr.last ? tr.last[1] + (y - tr.last[1]) * k / steps : y;
+      let near = false;
+      tr.T.strokes.forEach((st, si) => st.pts.forEach(([sx, sy], pi) => { const d = Math.hypot(px - sx, py - sy); if (d < 12) tr.hits[si][pi] = true; if (d < 20) near = true; }));
+      tr.drawn++; if (near) tr.near++;
+    }
+    tr.last = [x, y];
+    tr.line.setAttribute('points', (tr.line.getAttribute('points') || '') + ` ${x.toFixed(1)},${y.toFixed(1)}`);
+  }
+  function checkTrace() {
+    const cov = tr.hits.map(h => h.filter(Boolean).length / h.length);
+    const all = tr.hits.flat(), total = all.filter(Boolean).length / all.length;
+    if (cov.every(c => c >= 0.8) && total >= 0.86 && tr.near / tr.drawn >= 0.6) correct(tr.svg);
+  }
+  function clearTrace(byChild) {
+    if (!tr || locked) return;
+    tr.svg.querySelector('.tr-ink').replaceChildren(); tr.hits = tr.hits.map(h => h.map(() => false)); tr.drawn = 0; tr.near = 0;
+    if (byChild) {
+      tries++; if (tries === 1) recordFirst(false);
+      if (tries >= 2) nextBtn.hidden = false;      // let them move on if it is hard
+    }
+  }
+  function stopDemo() { if (!tr) return; cancelAnimationFrame(tr.anim); tr.svg.querySelector('.tr-demo').setAttribute('d', ''); tr.svg.querySelector('.tr-pen').setAttribute('cx', -99); }
+  function traceDemo(my) {
+    if (!tr || my !== qToken) return;
+    stopDemo(); tr.ready = false;
+    const all = tr.T.strokes.map(st => st.pts), demo = tr.svg.querySelector('.tr-demo'), pen = tr.svg.querySelector('.tr-pen');
+    let si = 0, pi = 0, pts = '', lastT = 0;
+    const step = t => {
+      if (my !== qToken || tr.ready) return;
+      if (t - lastT > 14) {
+        lastT = t;
+        for (let k = 0; k < 2 && si < all.length; k++) {
+          const [x, y] = all[si][pi]; pts += (pi === 0 ? ' M' : ' L') + `${x.toFixed(1)} ${y.toFixed(1)}`; pen.setAttribute('cx', x); pen.setAttribute('cy', y);
+          if (++pi >= all[si].length) { si++; pi = 0; }
+        }
+        demo.setAttribute('d', pts.trim());
+      }
+      if (si < all.length) tr.anim = requestAnimationFrame(step);
+      else setTimeout(() => { if (my !== qToken || tr.ready) return; stopDemo(); tr.ready = true; Voice.say(['your_turn']); }, 500);
+    };
+    tr.anim = requestAnimationFrame(step);
+  }
+
   /* ---------- Grown-ups area (behind a simple sum) ---------- */
   // In-app yes/no dialog (system confirm() pop-ups are blocked in some hosts)
   function ask(text) {
@@ -532,26 +734,29 @@
       $('askYes').onclick = () => done(true); $('askNo').onclick = () => done(false);
     });
   }
-  let gateAns = 0;
-  $('parentBtn').addEventListener('click', () => {
-    const a = 6 + Q.rand(4), b = 3 + Q.rand(7); gateAns = a * b;
+  let gateAns = 0, gateThen = null;
+  function openGate(then) {
+    const a = 6 + Q.rand(4), b = 3 + Q.rand(7); gateAns = a * b; gateThen = then;
     $('gateQ').textContent = `${a} × ${b} = ?`; $('gateA').value = '';
     $('gate').hidden = false; setTimeout(() => $('gateA').focus(), 50);
-  });
+  }
+  $('parentBtn').addEventListener('click', () => openGate(() => show('parent')));
   $('gateCancel').addEventListener('click', () => { $('gate').hidden = true; });
   const tryGate = () => {
-    if (parseInt($('gateA').value, 10) === gateAns) { $('gate').hidden = true; show('parent'); }
+    if (parseInt($('gateA').value, 10) === gateAns) { $('gate').hidden = true; gateThen && gateThen(); }
     else { $('gateA').value = ''; $('gateA').animate?.([{ transform: 'translateX(-8px)' }, { transform: 'translateX(8px)' }, { transform: 'none' }], 300); }
   };
   $('gateOk').addEventListener('click', tryGate);
   $('gateA').addEventListener('keydown', e => { if (e.key === 'Enter') tryGate(); });
 
-  [['setVoice', 'voice'], ['setAuto', 'auto'], ['setSfx', 'sfx']].forEach(([id, k]) => {
+  $('setLimit').addEventListener('change', e => { data.settings.limit = +e.target.value; data.session.used = 0; data.session.hinted = false; save(); });
+  [['setVoice', 'voice'], ['setAuto', 'auto'], ['setSfx', 'sfx'], ['setUK', 'uk'], ['setGH', 'gh']].forEach(([id, k]) => {
     $(id).addEventListener('change', e => { data.settings[k] = e.target.checked; applySettings(); save(); });
   });
 
   enter.parent = () => {
     $('setVoice').checked = data.settings.voice; $('setAuto').checked = data.settings.auto; $('setSfx').checked = data.settings.sfx;
+    $('setUK').checked = data.settings.uk; $('setGH').checked = data.settings.gh; $('setLimit').value = String(data.settings.limit || 0);
     $('voiceNote').textContent = Voice.usingClips ? 'Voice: built-in recorded voice, works offline.' : 'Voice: using this device\'s own voice (recorded voice could not load).';
     const box = $('reports'); box.replaceChildren();
     if (!data.players.length) box.append(el('div', 'card', '<p class="muted">No players yet.</p>'));
@@ -560,13 +765,15 @@
       const head = el('div', 'report-head', Art.avatar(p.avatar)); const h = el('h3'); h.textContent = p.name; head.append(h, el('div', 'stars', starHTML(p.stars)));
       c.append(head);
       const last = p.last ? new Date(p.last).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : 'not yet';
-      c.append(el('p', 'muted', `Age ${p.age} · last played: ${last}`));
+      c.append(el('p', 'muted', `Age ${p.age} · last played: ${last} · stickers: ${stickersOwned(p)} of ${STICKERS.length}`));
+      c.append(progressChart(p));
       let rows = '';
       Q.TOPICS.forEach(t => {
         const r = p.topics[t.id];
         rows += `<tr><td>${t.name}</td><td>${r ? r.stage : AGE_STAGE[p.age]}</td><td>${r ? r.attempts : 0}</td><td>${r && r.attempts ? Math.round(r.correct / r.attempts * 100) + '%' : '—'}</td></tr>`;
       });
       c.append(el('table', null, `<tr><th>Skill</th><th>Level</th><th>Answered</th><th>Right first time</th></tr>${rows}`));
+      c.append(skillsBox(p));
       const act = el('div', 'actions');
       const sel = el('select', null, [3, 4, 5, 6, 7].map(n => `<option value="${n}"${n === p.age ? ' selected' : ''}>Age ${n}</option>`).join(''));
       sel.setAttribute('aria-label', 'Age');
@@ -588,5 +795,5 @@
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 
   if (data.last) player = data.players.find(p => p.id === data.last) || null;
-  window.__app = { get q() { return q; }, get round() { return round; }, data, band, get built() { return built; } };   // for testing
+  window.__app = { version: APP_VERSION, get q() { return q; }, get round() { return round; }, get data() { return data; }, band, get built() { return built; } };   // for testing
 })();

@@ -130,7 +130,10 @@
     const useObjects = s > 1 && Math.random() < 0.6;
     let tokens;
     if (useObjects) tokens = shuffle(OBJECTS).slice(0, 4).map(o => ({ kind: 'item', obj: o, colour: COLOUR_OBJ[o] ? COLOURS[rand(8)] : null }));
-    else { const cs = shuffle(COLOURS).slice(0, 4); tokens = cs.map(c => ({ kind: 'item', obj: 'counter', colour: c })); }
+    else {   // each colour also has its own shape, so colour-blind children can still see the pattern
+      const cs = shuffle(COLOURS).slice(0, 4), sh = shuffle(['circle', 'square', 'triangle', 'star']);
+      tokens = cs.map((c, i) => ({ kind: 'shape', shape: sh[i], colour: c, rot: 0 }));
+    }
     tokens.forEach((t, i) => { t.value = 'p' + i; });
     const letters = { A: 0, B: 1, C: 2 };
     const full = [];
@@ -143,7 +146,7 @@
     const opts = shuffle([...used, tokens[3]].slice(0, nOpts(s)));
     if (!opts.includes(answerTok)) opts[0] = answerTok;
     return { prompt: 'What comes next in the pattern?', say: ['pattern_next'], visual: { type: 'pattern', seq },
-      options: shuffle(opts).map(t => ({ ...t, label: t.obj })), answer: answerTok.value, reveal: 'this' };
+      options: shuffle(opts).map(t => ({ ...t, label: t.obj || t.shape })), answer: answerTok.value, reveal: 'this' };
   };
 
   T.compare = s => {
@@ -168,6 +171,86 @@
       visual: { type: 'compare', mode: 'objects', left: a, right: b, obj, colour }, options, answer, reveal: same ? 'same' : 'this' };
   };
 
+
+  /* ---------- Money: UK (pounds and pence) and Ghana (cedis and pesewas) ---------- */
+  // Amounts are kept in the smaller unit (pence / pesewas). Only amounts the voice can say are used.
+  const SAYABLE = new Set([...Array(21).keys(), 25, 30, 35, 40, 45, 50, 60, 70, 80, 90, 100]);
+  const CUR = {
+    uk: { coins: [1, 2, 5, 10, 20, 50, 100, 200], notes: [500, 1000, 2000], small: [1, 2, 5, 10], unitCoin: 1,
+      fmt: v => (v < 100 ? v + 'p' : '£' + v / 100), sayAmt: v => (v === 1 ? ['one_penny'] : v < 100 ? [N(v), 'pence'] : v === 100 ? ['one_pound'] : [N(v / 100), 'pounds']) },
+    gh: { coins: [5, 10, 20, 50, 100, 200], notes: [500, 1000, 2000, 5000], small: [100, 200, 500, 1000], unitCoin: 100,
+      fmt: v => (v < 100 ? v + 'Gp' : 'GH₵' + v / 100), sayAmt: v => (v < 100 ? [N(v), 'pesewas'] : v === 100 ? ['one_cedi'] : [N(v / 100), 'cedis']) }
+  };
+  const itemClip = (cur, v) => `item_${cur}_${v}`;
+  const ITEM_NAME = (cur, v) => CUR[cur].fmt(v) + (((cur === 'uk' && v >= 500) || (cur === 'gh' && v >= 500)) ? ' note' : ' coin');
+
+  // Options in the amount's own unit (pence or whole pounds/cedis), shown in order
+  function moneyOptions(cur, ans, step, lo, hi, count) {
+    const C = CUR[cur];
+    const set = new Set([ans]);
+    for (const d of shuffle([-1, 1, -2, 2, -3, 3, 4, -4])) { if (set.size >= count) break; const v = ans + d * step; if (v >= lo && v <= hi && SAYABLE.has(v / (step >= 100 ? 100 : 1))) set.add(v); }
+    for (let v = lo; set.size < count && v <= hi * 3; v += step) set.add(v);
+    return [...set].sort((a, b) => a - b).map(v => ({ kind: 'amount', value: String(v), label: C.fmt(v), cur }));
+  }
+  function moneyQ(cur, s) {
+    const C = CUR[cur];
+    const kinds = s === 1 ? ['find', 'count'] : s === 2 ? ['find', 'total', 'total', 'more'] : ['total', 'change', 'change', 'more', 'notes'];
+    const k = pick(kinds);
+    if (k === 'find') {
+      const pool = s === 1 ? C.coins.slice(0, cur === 'uk' ? 5 : 4).concat(C.coins[C.coins.length - 2]) : C.coins.concat(C.notes);
+      const v = pick(pool), others = shuffle(pool.filter(x => x !== v)).slice(0, nOpts(s) - 1);
+      return { prompt: `Can you find the ${ITEM_NAME(cur, v)}?`, say: ['find_the', itemClip(cur, v)], visual: { type: 'listen' },
+        options: shuffle([v, ...others]).map(x => ({ kind: 'money', value: String(x), cur, v: x, label: ITEM_NAME(cur, x) })), answer: String(v), reveal: 'item' };
+    }
+    if (k === 'count') {         // count the single-unit coins: 1p coins, or 1 cedi coins
+      const n = between(1, 5), u = C.unitCoin;
+      return { prompt: 'How much money is here?', say: ['money_total'], visual: { type: 'money', cur, items: Array(n).fill(u) },
+        options: moneyOptions(cur, n * u, u, u, 6 * u, 3), answer: String(n * u), reveal: 'amount' };
+    }
+    if (k === 'total' || k === 'notes') {
+      let items, total;
+      for (let tries = 0; tries < 200; tries++) {
+        if (k === 'notes') items = cur === 'uk' ? [pick([500, 1000]), pick([100, 200, 500, 1000])] : [pick([500, 1000]), pick([100, 200, 500, 1000])];
+        else if (s === 2) items = Array.from({ length: between(2, 3) }, () => pick(C.small));
+        else items = Array.from({ length: between(2, 4) }, () => pick(cur === 'uk' ? [1, 2, 5, 10, 20, 50] : [5, 10, 20, 50]));
+        total = items.reduce((a, b) => a + b, 0);
+        const inUnits = total >= 100 && total % 100 === 0 ? total / 100 : total;
+        if (k === 'notes' || (s === 2 && (cur === 'uk' ? total <= 20 : total <= 2000))) { if (SAYABLE.has(total >= 100 ? total / 100 : total)) break; }
+        else if (total <= 100 && SAYABLE.has(inUnits) && (total < 100 || total === 100)) break;
+      }
+      items.sort((a, b) => b - a);
+      const big = total >= 100 && total % 100 === 0 && (cur === 'gh' ? s === 2 || k === 'notes' : k === 'notes');
+      const step = big ? 100 : (total % 5 === 0 && total > 20 ? 5 : 1);
+      return { prompt: 'How much money is here?', say: ['money_total'], visual: { type: 'money', cur, items },
+        options: moneyOptions(cur, total, step, step, big ? 4000 : 100, 4), answer: String(total), reveal: 'amount' };
+    }
+    if (k === 'change') {        // pay with 10p/20p (UK) or a GH₵10 note (Ghana)
+      let price, paid;
+      if (cur === 'uk') { paid = pick([10, 20]); price = between(paid === 10 ? 1 : 11, paid - 1); }
+      else { paid = 1000; price = between(1, 9) * 100; }
+      const ch = paid - price, step = cur === 'uk' ? 1 : 100;
+      return { prompt: `This costs ${C.fmt(price)}. You pay with ${C.fmt(paid)}. How much change do you get?`,
+        say: ['costs', ...C.sayAmt(price), 'you_pay', ...C.sayAmt(paid), 'change'],
+        visual: { type: 'change', cur, price, paid, obj: pick(['ball', 'apple', 'orange', 'balloon', 'flower']) },
+        options: moneyOptions(cur, ch, step, step, paid, 4), answer: String(ch), reveal: 'amount' };
+    }
+    // which is worth more / less
+    const pool = s === 2 ? C.coins : C.coins.concat(C.notes);
+    let a = pick(pool), b = pick(pool); while (b === a) b = pick(pool);
+    const more = s === 2 || Math.random() < 0.5;
+    return { prompt: more ? 'Which one is worth more?' : 'Which one is worth less?', say: [more ? 'worth_more' : 'worth_less'],
+      visual: { type: 'compare', mode: 'money', cur, left: a, right: b }, options: [{ kind: 'group', value: 'L' }, { kind: 'group', value: 'R' }],
+      answer: (more ? a > b : a < b) ? 'L' : 'R', reveal: 'this' };
+  }
+  T.money_uk = s => moneyQ('uk', s);
+  T.money_gh = s => moneyQ('gh', s);
+
+  /* ---------- Writing numbers (tracing) ---------- */
+  T.tracing = s => {
+    const n = s === 1 ? between(1, 5) : s === 2 ? between(0, 9) : between(10, 20);
+    return { prompt: `Let's write the number ${n}.`, say: ['watch_me', N(n)], visual: { type: 'trace', n }, options: [], answer: null, reveal: 'none' };
+  };
+
   const TOPICS = [
     { id: 'counting', name: 'Counting', colour: '#ff5a5f' },
     { id: 'numbers', name: 'Numbers', colour: '#2fa8ff' },
@@ -176,8 +259,12 @@
     { id: 'bonds', name: 'Number bonds', colour: '#8b5cf6' },
     { id: 'shapes', name: 'Shapes', colour: '#1fb5c4' },
     { id: 'patterns', name: 'Patterns', colour: '#ff6fb5' },
-    { id: 'compare', name: 'More or fewer', colour: '#f0a400' }
+    { id: 'compare', name: 'More or fewer', colour: '#f0a400' },
+    { id: 'tracing', name: 'Write numbers', colour: '#e8434a' },
+    { id: 'money_uk', name: 'UK money', colour: '#2b7bd6', money: true },
+    { id: 'money_gh', name: 'Ghana money', colour: '#1e9e5a', money: true }
   ];
+  const DAILY = ['counting', 'numbers', 'addition', 'subtraction', 'bonds', 'shapes', 'patterns', 'compare'];
 
   function make(topic, stage) {
     stage = Math.min(3, Math.max(1, stage | 0 || 1));
@@ -192,9 +279,12 @@
     if (q.reveal === 'shape') return ['reveal_this', 'is_' + q.answer];
     if (q.reveal === 'same') return ['same'];
     if (q.reveal === 'count') return ['count_together'];
+    if (q.reveal === 'amount') return ['reveal', ...CUR[q.topic === 'money_uk' ? 'uk' : 'gh'].sayAmt(Number(q.answer))];
+    if (q.reveal === 'item') return ['reveal_this', itemClip(q.topic === 'money_uk' ? 'uk' : 'gh', Number(q.answer))];
+    if (q.reveal === 'none') return [];
     return ['reveal_this'];
   }
 
-  const api = { make, revealSay, TOPICS, OBJECTS, COLOURS, WORD, shuffle, pick, rand };
+  const api = { make, revealSay, TOPICS, DAILY, CUR, OBJECTS, COLOURS, WORD, shuffle, pick, rand };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Q = api;
 })(typeof window !== 'undefined' ? window : globalThis);

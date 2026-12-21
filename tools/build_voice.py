@@ -78,6 +78,44 @@ SONGS = {"birthday": "Happy Birthday", "twinkle": "Twinkle, Twinkle, Little Star
 for k, t in SONGS.items():
     CLIPS[f"sing_{k}"] = f"Let's sing {t}!"
 
+# Money games (UK and Ghana are separate games)
+CLIPS.update({
+    "intro_money_uk": "Let's learn about money! Pounds and pence.",
+    "intro_money_gh": "Let's learn about Ghana money! Cedis and pesewas.",
+    "find_the": "Can you find the",
+    "money_total": "How much money is here?",
+    "worth_more": "Which one is worth more?",
+    "worth_less": "Which one is worth less?",
+    "costs": "This costs",
+    "you_pay": "You pay with",
+    "change": "How much change do you get?",
+    "pence": "pence", "pounds": "pounds", "pesewas": "pesewas", "cedis": "cedis",
+    "one_penny": "one penny", "one_pound": "one pound", "one_cedi": "one cedi",
+})
+WORD = dict(zip([1, 2, 5, 10, 20, 50], ["one", "two", "five", "ten", "twenty", "fifty"]))
+for v in [1, 2, 5, 10, 20, 50]:
+    CLIPS[f"item_uk_{v}"] = ("one penny coin" if v == 1 else f"{WORD[v]} pence coin")
+for v in [1, 2]:
+    CLIPS[f"item_uk_{v*100}"] = f"{WORD[v]} pound coin"
+for v in [5, 10, 20]:
+    CLIPS[f"item_uk_{v*100}"] = f"{WORD[v]} pound note"
+for v in [5, 10, 20, 50]:
+    CLIPS[f"item_gh_{v}"] = f"{WORD[v]} pesewa coin"
+for v in [1, 2]:
+    CLIPS[f"item_gh_{v*100}"] = f"{WORD[v]} cedi coin"
+for v in [5, 10, 20, 50]:
+    CLIPS[f"item_gh_{v*100}"] = f"{WORD[v]} cedi note"
+# Writing numbers, stickers, rest time
+CLIPS.update({
+    "intro_tracing": "Let's write numbers!",
+    "watch_me": "Watch me write the number",
+    "your_turn": "Your turn! Trace it with your finger.",
+    "trace_again": "Let's try that one again.",
+    "new_sticker": "Hooray! You got a new sticker!",
+    "stickers": "Here is your sticker book!",
+    "rest_time": "Great work today! Time for a rest. See you later!",
+})
+
 def trim(a, sr, thr=0.012, pad=0.04):
     idx = np.where(np.abs(a) > thr)[0]
     if len(idx) == 0: return a

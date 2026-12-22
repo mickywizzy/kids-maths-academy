@@ -68,7 +68,7 @@ const Voice = (() => {
         items.forEach((it, i) => {
           const s = ctx.createBufferSource(); s.buffer = bufs[i]; s.playbackRate.value = rate; s.connect(voiceGain); s.start(t); sources.push(s);
           if (it.onStart) timers.push(setTimeout(() => my === token && it.onStart(), Math.max(0, (t - ctx.currentTime) * 1000)));
-          t += bufs[i].duration / rate + (it.gap ?? 0.14);
+          t += bufs[i].duration / rate + (it.gap ?? (state.gb ? 0.3 : 0.14));   // longer natural pauses in Phonics and Days
         });
         failures = 0;
         return new Promise(res => {

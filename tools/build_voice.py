@@ -1,6 +1,7 @@
 """Generates the app's voice clips with the Kokoro neural TTS model (run once at build time).
 Usage: python build_voice.py <kokoro-v1.0.onnx> <voices-v1.0.bin> [--all]
-Only missing clips are generated unless --all is given.
+Only missing clips are generated unless --all is given; --british rebuilds every Phonics and Days clip.
+Needs: pip install kokoro-onnx soundfile numpy scipy pyloudnorm, and ffmpeg.
 Writes audio/*.mp3 and js/clips.js (id -> text, also used for the device-voice fallback)."""
 import sys, os, json, subprocess, tempfile
 import numpy as np, soundfile as sf
@@ -117,14 +118,16 @@ CLIPS.update({
 })
 
 # ---------------- Phonics (British voice) ----------------
-GB_VOICE, GB_LANG = "bf_emma", "en-gb"
+GB_VOICE, GB_LANG = "bf_emma", "en-gb"   # chosen after scoring all 8 British Kokoro voices with DNSMOS (see CHANGELOG 2.5.0)
+GB_SPEED_PROMPT, GB_SPEED_WORD = 0.82, 0.8   # slow, controlled pace for Reception (ages 4-5)
+GB_LUFS = -17.5                               # every British clip is normalised to the same loudness
 # Letter sounds, made from exact sound symbols. Style "A" (approved by the owner): held sounds are
 # stretched, sounds that can't be held are clipped with no added "uh".
 SOUNDS = {"s": "sːː", "a": "ˈa", "t": "t", "p": "p", "i": "ˈɪ", "n": "nːː", "m": "mːː", "d": "d", "g": "ɡ", "o": "ˈɒ",
           "k": "k", "e": "ˈɛ", "u": "ˈʌ", "r": "ɹːː", "h": "h", "b": "b", "f": "fːː", "l": "lːː", "j": "dʒ", "v": "vːː",
           "w": "w", "x": "ks", "y": "j", "z": "zːː", "qu": "kw", "ch": "tʃ", "sh": "ʃːː", "th": "θːː", "ng": "ŋːː",
           "ai": "ˈeɪ", "ee": "ˈiː", "igh": "ˈaɪ", "oa": "ˈəʊ", "oo": "ˈuː", "oo2": "ˈʊ", "ar": "ˈɑː", "or": "ˈɔː",
-          "ur": "ˈɜː", "ow": "ˈaʊ", "oi": "ˈɔɪ"}
+          "ur": "ˈɜː", "ow": "ˈaʊ", "oi": "ˈɔɪ", "ear": "ˈɪə", "air": "ˈeə", "ure": "ˈʊə"}
 LETTER_NAMES = {"a": "ˈeɪ", "b": "bˈiː", "c": "sˈiː", "d": "dˈiː", "e": "ˈiː", "f": "ˈɛf", "g": "dʒˈiː", "h": "ˈeɪtʃ",
                 "i": "ˈaɪ", "j": "dʒˈeɪ", "k": "kˈeɪ", "l": "ˈɛl", "m": "ˈɛm", "n": "ˈɛn", "o": "ˈəʊ", "p": "pˈiː",
                 "q": "kjˈuː", "r": "ˈɑː", "s": "ˈɛs", "t": "tˈiː", "u": "jˈuː", "v": "vˈiː", "w": "dˈʌbəljuː", "x": "ˈɛks",
@@ -136,18 +139,20 @@ PH_WORDS = ["at", "in", "it", "is", "on", "up", "an", "am",
             "frog", "drum", "flag", "crab", "tent", "hand", "ship", "fish", "duck", "sock", "bell", "nest", "star", "moon", "book", "goat",
             "apple", "orange", "egg", "umbrella", "ball", "chick", "cake", "tree", "cow", "lion", "rabbit", "kite", "zip", "yam", "jam", "web"]
 GB_TEXT = {f"pw_{w}": w + "." for w in PH_WORDS}
+# Short words read on their own must use the clear, stressed form ("is" = /ɪz/ with stress, not a weak "z")
+WORD_PHON = {"pw_is": "ˈɪz", "pw_it": "ˈɪt", "pw_am": "ˈam", "pw_an": "ˈan", "pw_at": "ˈat", "pw_in": "ˈɪn", "pw_on": "ˈɒn", "pw_up": "ˈʌp"}
 GB_TEXT.update({
     "intro_ph_letters": "Let's learn our letters!",
     "intro_ph_sounds": "Let's learn letter sounds!",
     "intro_ph_blend": "Let's blend sounds to make words!",
     "p_find_letter": "Can you find the letter",
-    "p_match_big": "Find the small letter that matches the big letter.",
-    "p_which_letter": "Which letter makes this sound?",
-    "p_starts": "What sound does this start with?",
-    "p_listen_blend": "Listen to the sounds. Which word is it?",
-    "p_blend": "Tap the sound buttons, then blend them. Which picture is it?",
+    "p_match_big": "Look at the big letter. Can you find the small letter that matches it?",
+    "p_which_letter": "Listen carefully. Which letter makes this sound?",
+    "p_starts": "What sound does this word start with?",
+    "p_listen_blend": "Listen to the sounds, then blend them. Which word is it?",
+    "p_blend": "Tap the sound buttons. Then blend them together. Which picture is it?",
     "p_watch_letter": "Watch me write the letter",
-    "p_lets_blend": "Let's blend it together.",
+    "p_lets_blend": "Let's sound it out, and blend it together.",
     "p_choose": "Choose a phonics game!",
     "gb_choose_game": "Choose a game to play!",
 })
@@ -163,6 +168,61 @@ for k in SOUNDS:
 for k in LETTER_NAMES:
     CLIPS[f"pl_{k}"] = k
 
+# ---------------- Days of the week (British voice) ----------------
+DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+DAY_TEXT = {f"dw_{d.lower()}": d + "." for d in DAY_NAMES}
+DAY_SLOW = {f"dw_{d.lower()}_slow": d + "." for d in DAY_NAMES}      # generated at a slower speed
+DAY_TEXT.update({
+    "intro_days": "Let's learn the days of the week!",
+    "d_choose": "What shall we learn about the days of the week?",
+    "d_find": "Can you find",
+    "d_first_letter": "Which letter does this day start with?",
+    "d_missing1": "Which letter is missing?",
+    "d_missing2": "Which letters are missing?",
+    "d_build": "Can you spell",
+    "d_order": "Put the days in order. Start with Monday.",
+    "d_order3": "Put these days in order.",
+    "d_next": "Which day comes after",
+    "d_before": "Which day comes before",
+    "d_sort": "Is it a weekday or the weekend? Put each day in the right place.",
+    "d_is": "Is",
+    "d_school_or_weekend": "a school day, or a weekend day?",
+    "d_school_day": "It's a school day.",
+    "d_weekend_day": "It's a weekend day.",
+    "d_weekday": "Weekday.", "d_weekend": "Weekend.",
+    "d_how_many_weekend": "How many days are in a weekend?",
+    "d_how_many_weekdays": "How many weekdays are there?",
+    "d_how_many_week": "How many days are in a week?",
+    "d_before_weekend": "Which day comes just before the weekend?",
+    "d_last_school": "What is the last normal school day of the week?",
+    "d_first_weekend": "What is the first day of the weekend?",
+    "d_if_today": "If today is",
+    "d_q_yesterday": "what day was yesterday?",
+    "d_q_tomorrow": "what day will it be tomorrow?",
+    "d_today_is": "Today is", "d_yesterday_was": "Yesterday was", "d_tomorrow_will": "Tomorrow will be",
+    "d_today_weekend": "It's the weekend! No school today.",
+    "d_today_holiday": "It's the school holidays, so there's no school today.",
+    "d_today_school": "Today is usually a school day.",
+    "d_say_it": "Now you say it!",
+    "d_lets_spell": "Let's spell",
+    "d_tip_wed": "Wednesday has a quiet d. We write it W, e, d, n, e, s, day, but we say Wenz-day.",
+    "d_tip_thu": "Thursday starts with t and h. Together they make one sound: th.",
+    "d_ex_week": "There are seven days in a week.",
+    "d_ex_weekdays": "Five days are weekdays: Monday, Tuesday, Wednesday, Thursday and Friday. In term time, these are usually school days.",
+    "d_ex_weekend": "Two days are the weekend: Saturday and Sunday. Most children don't go to school at the weekend. It's time to rest, play and be with family.",
+    "d_ex_holiday": "Sometimes there's no school on a weekday too, like in the school holidays, or on a bank holiday.",
+    "d_chant_end": "Seven days in a week, then we start again!",
+    "d_badge": "Hooray! You earned a badge!",
+    "d_unlocked": "Well done! The next level is open.",
+    "d_try_level": "Let's practise this level again. You can do it!",
+    "d_certificate": "Congratulations! You are a Days of the Week champion!",
+    "d_wheel": "The days go round and round, like a wheel. After Sunday comes Monday again.",
+})
+GB_TEXT.update(DAY_TEXT)
+CLIPS.update(DAY_TEXT)
+CLIPS.update(DAY_SLOW)
+CLIPS["sing_days"] = "Let's sing the days of the week!"
+
 def trim(a, sr, thr=0.012, pad=0.04):
     idx = np.where(np.abs(a) > thr)[0]
     if len(idx) == 0: return a
@@ -171,26 +231,58 @@ def trim(a, sr, thr=0.012, pad=0.04):
     a[:f] *= np.linspace(0, 1, f); a[-f:] *= np.linspace(1, 0, f)
     return a
 
-def write_mp3(a, sr, path):
+def finish_gb(a, sr, path):
+    """British clips: remove rumble below 70 Hz, normalise loudness to GB_LUFS, keep peaks under -1 dBFS,
+    encode at 64 kbps so the hiss that tells s, sh, f and th apart is kept."""
+    import pyloudnorm as pyln
+    a = a.astype(np.float64)
+    y = np.zeros_like(a); rc = 1 / (2 * np.pi * 70); alpha = rc / (rc + 1 / sr)          # first-order high-pass
+    for i in range(1, len(a)): y[i] = alpha * (y[i - 1] + a[i] - a[i - 1])
+    padded = np.concatenate([y, np.zeros(max(0, int(0.45 * sr) - len(y)))])            # loudness needs 400 ms
+    loud = pyln.Meter(sr, block_size=0.2).integrated_loudness(padded)
+    if np.isfinite(loud): y = y * 10 ** ((GB_LUFS - loud) / 20)
+    y = limit(y, sr)
+    write_mp3(y.astype(np.float32), sr, path, "64k")
+
+def limit(y, sr, ceiling=0.89):
+    """Gentle peak limiter: turns down only the brief peaks above the ceiling (5 ms look-around,
+    smoothed so it is inaudible), so a long sentence keeps the same loudness as a short word."""
+    from scipy.ndimage import maximum_filter1d, uniform_filter1d
+    env = maximum_filter1d(np.abs(y), size=int(0.005 * sr) * 2 + 1)
+    gain = np.minimum(1.0, ceiling / np.maximum(env, 1e-9))
+    gain = uniform_filter1d(gain, size=int(0.01 * sr))
+    gain = np.minimum(gain, ceiling / np.maximum(env, 1e-9))
+    return np.clip(y * gain, -ceiling, ceiling)
+
+def write_mp3(a, sr, path, rate="48k"):
     with tempfile.NamedTemporaryFile(suffix=".wav") as t:
         sf.write(t.name, a, sr)
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", t.name, "-ac", "1", "-ar", "24000",
-                        "-codec:a", "libmp3lame", "-b:a", "48k", path], check=True)
+                        "-codec:a", "libmp3lame", "-b:a", rate, path], check=True)
 
 def main(model, voices):
     k = Kokoro(model, voices)
     out = os.path.join(ROOT, "audio"); os.makedirs(out, exist_ok=True)
     redo = "--all" in sys.argv
+    only_gb = "--british" in sys.argv          # rebuild every British (Phonics and Days) clip
     for cid, text in CLIPS.items():
-        if not redo and os.path.exists(os.path.join(out, cid + ".mp3")):
+        british = cid in GB_PHON or cid in GB_TEXT or cid in DAY_SLOW or cid in WORD_PHON
+        if only_gb and not british:
+            continue
+        if not redo and not only_gb and os.path.exists(os.path.join(out, cid + ".mp3")):
             continue
         if cid in GB_PHON:     # letter sounds and names: exact sound symbols, peak-normalised like the approved samples
             a, sr = k.create(GB_PHON[cid], voice=GB_VOICE, speed=0.85, lang=GB_LANG, is_phonemes=True)
             a = trim(a, sr, thr=0.01)
-            a = np.clip(a * (0.5 / max(1e-6, float(np.abs(a).max()))), -0.97, 0.97)
-            write_mp3(a, sr, os.path.join(out, cid + ".mp3")); print(cid, round(len(a) / sr, 2)); continue
-        if cid in GB_TEXT:
-            a, sr = k.create(text, voice=GB_VOICE, speed=SPEED, lang=GB_LANG)
+            finish_gb(a, sr, os.path.join(out, cid + ".mp3")); print(cid, round(len(a) / sr, 2)); continue
+        if cid in WORD_PHON:
+            a, sr = k.create(WORD_PHON[cid], voice=GB_VOICE, speed=GB_SPEED_WORD, lang=GB_LANG, is_phonemes=True)
+            finish_gb(trim(a, sr), sr, os.path.join(out, cid + ".mp3")); print(cid, "(stressed form)"); continue
+        if cid in DAY_SLOW or cid in GB_TEXT:
+            word = cid.startswith(("pw_", "dw_"))
+            sp = 0.6 if cid in DAY_SLOW else GB_SPEED_WORD if word else GB_SPEED_PROMPT
+            a, sr = k.create(text, voice=GB_VOICE, speed=sp, lang=GB_LANG)
+            finish_gb(trim(a, sr), sr, os.path.join(out, cid + ".mp3")); print(cid, round(len(a) / sr, 2)); continue
         else:
             a, sr = k.create(text, voice=VOICE, speed=SPEED, lang=LANG)
         a = trim(a, sr)

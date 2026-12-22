@@ -63,13 +63,14 @@
       <button class="stars" id="menuStars" aria-label="Sticker book"></button>
     </header>
     <div class="hero"><div data-owl="mini"></div><p class="bubble" id="menuBubble">Choose a game to play!</p></div>
-    <div class="tabs" role="tablist" aria-label="Subject"><button role="tab" id="tabMaths" data-tab="maths">Maths</button><button role="tab" id="tabPhonics" data-tab="phonics">Phonics</button></div>
+    <div class="tabs" role="tablist" aria-label="Subject"><button role="tab" id="tabMaths" data-tab="maths">Maths</button><button role="tab" id="tabPhonics" data-tab="phonics">Phonics</button><button role="tab" id="tabDays" data-tab="days">Days</button></div>
     <button class="daily" id="dailyBtn"><span class="daily-ic"></span><span><b>Daily challenge</b><small>10 mixed questions</small></span></button>
     <div class="banners">
       <button class="songs-banner" id="songsBtn"><span class="sb-ic"></span><span><b>Song time</b><small>Sing along</small></span></button>
       <button class="songs-banner sticker-banner" id="stickersBtn"><span class="sb-ic"></span><span><b>Stickers</b><small id="stickerCount"></small></span></button>
     </div>
     <div id="topicGrid" class="topic-grid"></div>
+    <div id="daysPanel" class="dp" hidden></div>
   </section>
 
   <!-- Song time: pick a song -->
@@ -138,6 +139,35 @@
     </div>
   </section>
 
+  <!-- Days: weekdays and the weekend -->
+  <section id="dweek" class="screen">
+    <header class="bar"><button class="iconbtn" data-go="menu" aria-label="Back" data-icon="back"></button><h2>Weekdays &amp; weekend</h2><span class="iconbtn ghost"></span></header>
+    <div class="card dw-intro"><button class="iconbtn speak sm" data-say="d_ex_week" aria-label="Listen" data-icon="speaker"></button><p><b>There are 7 days in a week.</b></p><div class="chips" id="dwAll"></div></div>
+    <div class="card dw-panel wd"><div class="dw-pics" id="dwPicsWd"></div><div><h3>Weekdays: 5 days</h3><div class="chips" id="dwWd"></div>
+      <p>In term time, these are usually <b>school days</b>.</p><button class="btn sm" data-say="d_ex_weekdays" data-icon="speaker">Listen</button></div></div>
+    <div class="card dw-panel we"><div class="dw-pics" id="dwPicsWe"></div><div><h3>Weekend: 2 days</h3><div class="chips" id="dwWe"></div>
+      <p>Most children don't go to school at the weekend. Time to <b>rest, play</b> and be with <b>family</b>.</p><button class="btn sm" data-say="d_ex_weekend" data-icon="speaker">Listen</button></div></div>
+    <div class="card dw-panel hol"><div class="dw-pics" id="dwPicsHol"></div><div><h3>Holidays</h3><p>Sometimes there's no school on a weekday too, like in the <b>school holidays</b> or on a <b>bank holiday</b>.</p>
+      <button class="btn sm" data-say="d_ex_holiday" data-icon="speaker">Listen</button></div></div>
+    <button class="btn btn-big btn-green" id="dwPlay" data-icon="play">Play: weekday or weekend?</button>
+  </section>
+
+  <!-- Days: chant and week wheel -->
+  <section id="dchant" class="screen">
+    <header class="bar"><button class="iconbtn" data-go="menu" aria-label="Back" data-icon="back"></button><h2>Days chant</h2><span class="iconbtn ghost"></span></header>
+    <div class="wheel" id="wheel"><div class="wheel-mid" data-owl="mini"></div></div>
+    <p class="wheel-note">After Sunday, the week starts again with Monday.</p>
+    <div class="row"><button class="btn btn-big btn-green" id="chantBtn" data-icon="play">Chant</button><button class="btn btn-big" id="chantSong" data-icon="music">Sing the song</button></div>
+    <div class="row"><button class="btn" data-say="d_wheel" data-icon="speaker">Why a wheel?</button></div>
+  </section>
+
+  <!-- Days: mastery certificate -->
+  <section id="dcert" class="screen">
+    <header class="bar noprint"><button class="iconbtn" data-go="menu" aria-label="Back" data-icon="back"></button><h2>Certificate</h2><span class="iconbtn ghost"></span></header>
+    <div class="cert" id="certCard"></div>
+    <div class="row noprint"><button class="btn btn-big" id="certPrint" data-icon="star">Print</button></div>
+  </section>
+
   <!-- Sticker book -->
   <section id="stickers" class="screen">
     <header class="bar"><button class="iconbtn" data-go="menu" aria-label="Back to games" data-icon="back"></button><h2>Sticker book</h2><span class="iconbtn ghost"></span></header>
@@ -164,6 +194,7 @@
       <label class="switch"><input type="checkbox" id="setAuto"><span>Read each question aloud automatically</span></label>
       <label class="switch"><input type="checkbox" id="setSfx"><span>Sound effects</span></label>
       <label class="switch"><input type="checkbox" id="setUK"><span>Show the UK money game (pounds and pence)</span></label>
+      <label class="switch"><input type="checkbox" id="setHoliday"><span>School holidays now (Days of the week won't call weekdays school days)</span></label>
       <label class="switch"><input type="checkbox" id="setGH"><span>Show the Ghana money game (cedis and pesewas)</span></label>
       <label class="selrow" for="setLimit"><span>Play-time limit</span>
         <select id="setLimit"><option value="0">Off</option><option value="10">10 minutes</option><option value="15">15 minutes</option><option value="20">20 minutes</option><option value="30">30 minutes</option><option value="45">45 minutes</option><option value="60">1 hour</option></select></label>
@@ -197,6 +228,16 @@
     <div class="row"><button class="btn" id="askNo">Cancel</button><button class="btn btn-green" id="askYes">Yes</button></div>
   </div>
 </div>
+<div id="dayCard" class="modal" hidden role="dialog" aria-modal="true" aria-label="Day">
+  <div class="card daycard">
+    <button class="iconbtn dc-close" id="dcClose" aria-label="Close" data-icon="back"></button>
+    <div class="dc-word rd" id="dcWord"></div>
+    <p class="dc-tip" id="dcTip"></p>
+    <p class="dc-say" id="dcSay" hidden>Now you say it!</p>
+    <div class="row"><button class="btn btn-green" id="dcHear" data-icon="speaker">Listen</button><button class="btn" id="dcSlow" data-icon="speaker">Slowly</button><button class="btn" id="dcSpell" data-icon="play">Spell it</button></div>
+    <div class="row dc-nav"><button class="iconbtn" id="dcPrev" aria-label="Previous day" data-icon="back"></button><span id="dcPos"></span><button class="iconbtn" id="dcNext" aria-label="Next day" data-icon="next"></button></div>
+  </div>
+</div>
 <div id="stickerPop" class="sticker-pop" hidden aria-live="polite"><div class="sp-card"><div id="stickerPopArt"></div><b>New sticker!</b></div></div>
 <div id="toast" role="status"></div>
 <canvas id="confetti" aria-hidden="true"></canvas>
@@ -209,6 +250,7 @@
 <script src="js/questions.js"></script>
 <script src="js/songs.js"></script>
 <script src="js/trace.js"></script>
+<script src="js/days.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

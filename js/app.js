@@ -8,7 +8,7 @@
   const AGE_STAGE = { 3: 1, 4: 1, 5: 2, 6: 3, 7: 3 };
   const PRAISE = ['praise1', 'praise2', 'praise3', 'praise4', 'praise5', 'praise6', 'praise7', 'praise8'];
   const TRY = ['try1', 'try2', 'try3'];
-  const BACK = { newplayer: 'players', menu: 'players', play: 'menu', done: 'menu', parent: 'players', songs: 'menu', sing: 'songs', stickers: 'menu' };
+  const BACK = { newplayer: 'players', menu: 'players', play: 'menu', done: 'menu', parent: 'players', songs: 'menu', sing: 'songs', stickers: 'menu', dweek: 'menu', dchant: 'menu', dcert: 'menu' };
   const NS = 'http://www.w3.org/2000/svg';
   const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -21,7 +21,7 @@
     let d = null;
     try { d = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
     if (!d || !Array.isArray(d.players)) d = freshData();
-    d.settings = Object.assign({ voice: true, sfx: true, auto: true, uk: true, gh: true, limit: 0 }, d.settings);
+    d.settings = Object.assign({ voice: true, sfx: true, auto: true, uk: true, gh: true, limit: 0, holiday: false }, d.settings);
     d.session = Object.assign({ used: 0, last: 0, hinted: false }, d.session);
     if (!d.migrated) {                              // bring over progress from the first version of the app
       d.migrated = true;
@@ -143,9 +143,11 @@
     $('menuStars').innerHTML = starHTML(player.stars);
     const grid = $('topicGrid'); grid.replaceChildren();
     const tab = menuTab;
-    $('tabMaths').setAttribute('aria-selected', String(tab === 'maths')); $('tabPhonics').setAttribute('aria-selected', String(tab === 'phonics'));
+    ['Maths', 'Phonics', 'Days'].forEach(n => $('tab' + n).setAttribute('aria-selected', String(tab === n.toLowerCase())));
     $('dailyBtn').hidden = tab !== 'maths';
-    $('menuBubble').textContent = tab === 'maths' ? 'Choose a game to play!' : 'Choose a phonics game!';
+    $('menuBubble').textContent = { maths: 'Choose a game to play!', phonics: 'Choose a phonics game!', days: "Let's learn the days of the week!" }[tab];
+    grid.hidden = tab === 'days'; $('daysPanel').hidden = tab !== 'days';
+    if (tab === 'days') renderDaysPanel();
     $('stickerCount').textContent = stickersOwned(player) + ' of ' + STICKERS.length;
     Q.TOPICS.forEach(t => {
       if ((t.area || 'maths') !== tab) return;
@@ -156,8 +158,8 @@
       b.onclick = () => { Voice.sfx('tap'); startRound(t.id); };
       grid.append(b);
     });
-    Voice.state.gb = tab === 'phonics';
-    Voice.say([tab === 'maths' ? 'choose_game' : 'p_choose']);
+    Voice.state.gb = tab !== 'maths';
+    Voice.say([{ maths: 'choose_game', phonics: 'p_choose', days: 'd_choose' }[tab]]);
   };
   let menuTab = 'maths';
   document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => { if (menuTab === b.dataset.tab) return; menuTab = b.dataset.tab; Voice.sfx('tap'); enter.menu(); }));
@@ -177,6 +179,7 @@
   let player = null, round = null, q = null, tries = 0, locked = false, counted = 0, qToken = 0, autoTimer = null, layoutFn = null, lastKey = '', lastPraise = '';
 
   function startRound(topic) {
+    if (typeof topic === 'object') return startDays(topic);
     const daily = topic === 'daily';
     const ids = Q.DAILY;
     round = { topic, daily, total: daily ? 10 : 5, i: 0, score: 0, streak: 0, results: [],
@@ -193,7 +196,7 @@
     if (timeUp()) return show('rest');
     const t = round.daily ? round.order[round.i] : round.topic;
     const stage = rec(player, t).stage;
-    for (let k = 0; k < 6; k++) { q = Q.make(t, stage); const key = JSON.stringify([q.prompt, q.visual, q.answer]); if (key !== lastKey) { lastKey = key; break; } }
+    for (let k = 0; k < 6; k++) { q = round.days ? DAYSQ.make(round.steps[round.i], DAYSQ.todayIndex()) : Q.make(t, stage); const key = JSON.stringify([q.prompt, q.visual, q.answer]); if (key !== lastKey) { lastKey = key; break; } }
     tries = 0; locked = false; counted = 0; qToken++;
     $('prompt').textContent = q.prompt;
     nextBtn.hidden = true;
@@ -324,6 +327,8 @@
         <div class="shop-pay"><small>You pay</small>${Art.money(V.cur, V.paid)}</div></div>`);
     } else if (V.type === 'trace') {
       renderTrace(v, V);
+    } else if (['missing', 'dayseq', 'ytt', 'week', 'arrange', 'sort'].includes(V.type)) {
+      renderDaysVisual(v, V);
     } else if (V.type === 'letter') {
       v.append(el('div', 'bigletter', V.text));
     } else if (V.type === 'picture') {
@@ -377,6 +382,8 @@
       else if (o.kind === 'money') b.innerHTML = Art.money(o.cur, o.v);
       else if (o.kind === 'letter' || o.kind === 'word') { b.textContent = o.label; b.classList.add(o.kind); }
       else if (o.kind === 'pic') b.innerHTML = Art.pic(o.value);
+      else if (o.kind === 'dword' || o.kind === 'letters') { b.textContent = o.label; b.classList.add(o.kind); }
+      else if (o.kind === 'dtype') { b.innerHTML = Art.pic(o.value === 'school' ? 'school' : 'house') + `<span>${o.label}</span>`; b.classList.add('dtype'); }
       else if (o.kind === 'amount') { b.textContent = o.label; b.classList.add('amt', 'k' + (i % 4)); }
       else if (o.kind === 'same') { b.classList.add('same'); b.innerHTML = '= Same'; }
       b.setAttribute('aria-label', o.label || o.value);
@@ -406,13 +413,14 @@
   }
   function centre(e) { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }
 
-  function correct(btn) {
+  function correct(btn, recorded = false) {
     locked = true;
     const my = qToken, first = tries === 0;
     btn.classList.add('correct');
     targets().forEach(t => { if (t !== btn) t.disabled = true; });
+    fillMissing();
     let gotSticker = false;
-    if (first) { recordFirst(true); round.score++; round.streak++; gotSticker = addStar(); flyStar(btn); }
+    if (first) { if (!recorded) recordFirst(true); round.score++; round.streak++; gotSticker = addStar(); flyStar(btn); }
     else round.streak = 0;
     round.results[round.i] = first ? 'ok' : 'miss';
     renderDots();
@@ -443,6 +451,7 @@
     const right = targets().find(t => t.dataset.value === q.answer);
     targets().forEach(t => { t.disabled = true; });
     if (right) right.classList.add('reveal');
+    fillMissing();
     let items = Q.revealSay(q);
     if (q.reveal === 'blend') items = blendItems(true);
     if (q.reveal === 'count') {
@@ -474,6 +483,7 @@
 
   function finish() {
     const { score, total } = round;
+    const pctD = score / total;
     roundsDone++;
     let suggest = roundsDone % 3 === 0;              // every third round, the owl suggests a song break
     if (data.settings.limit && !data.session.hinted && data.session.used >= data.settings.limit * 30) { suggest = true; data.session.hinted = true; save(); }
@@ -487,9 +497,11 @@
     $('doneSongs').classList.toggle('suggest', suggest);
     const words = ['round_done', 'you_got', N(score), score === 1 ? 'star_word' : 'stars_word'];
     if (suggest) words.push('song_break');
+    document.querySelector('#done .trophy').innerHTML = Art.obj('trophy');
+    if (round.days && round.days.level) words.push(...daysLevelDone(round.days.level, pctD >= 0.9 ? 3 : pctD >= 0.6 ? 2 : 1));
     Voice.say(words);
   }
-  $('againBtn').addEventListener('click', () => { Voice.sfx('tap'); startRound(round.topic); });
+  $('againBtn').addEventListener('click', () => { Voice.sfx('tap'); startRound(round.days || round.topic); });
 
 
   /* ---------- Song time ---------- */
@@ -501,7 +513,7 @@
 
   enter.songs = () => {
     const box = $('songList'); box.replaceChildren();
-    ['Birthday', 'Christmas', 'Fun songs'].forEach(g => {
+    ['Birthday', 'Christmas', 'Fun songs', 'Learning songs'].forEach(g => {
       const sec = el('div', 'song-group', `<h3>${g}</h3>`), grid = el('div', 'song-grid');
       SONGS.LIST.forEach((s, i) => {
         if (s.group !== g) return;
@@ -692,9 +704,9 @@
   }
   function blendItems(withIntro) {
     const V = q.visual, wrap = $('visual').querySelector('.blend');
-    const items = V.segs.map((sg, i) => ({ id: 'ps_' + sg.s, gap: 0.22, onStart: () => glowTile(i) }));
+    const items = V.segs.map((sg, i) => ({ id: 'ps_' + sg.s, gap: i === V.segs.length - 1 ? 0.8 : 0.5, onStart: () => glowTile(i) }));
     items.push({ id: 'pw_' + V.word, onStart: () => { wrap && wrap.classList.add('all'); setTimeout(() => wrap && wrap.classList.remove('all'), 1200); } });
-    return withIntro ? ['reveal_this', 'p_lets_blend', ...items] : items;
+    return withIntro ? [{ id: 'reveal_this', gap: 0.4 }, { id: 'p_lets_blend', gap: 0.5 }, ...items] : items;
   }
   function blendIt() { if (q && q.visual.type === 'blend') Voice.say(blendItems(false)); }
 
@@ -775,6 +787,278 @@
     tr.anim = requestAnimationFrame(step);
   }
 
+
+  /* ================= Days of the week ================= */
+  const D = () => DAYSQ;
+  const dcls = i => (i < 5 ? 'wd' : 'we');
+  function daysProg(p) { return p.daysProg || (p.daysProg = { unlocked: 1, stars: {}, badges: [], cert: null }); }
+  function badgeSVG(n, earned) {
+    const C = ['#ff5a5f', '#2fa8ff', '#3cc47c', '#ff8a3d', '#8b5cf6'][n - 1];
+    return `<svg class="badge" viewBox="0 0 100 100" aria-hidden="true"><path d="M30 60L18 96l16-8 10 12 8-34zM70 60l12 36-16-8-10 12-8-34z" fill="${earned ? C : '#d6dde8'}" opacity=".8"/>
+      <circle cx="50" cy="44" r="34" fill="${earned ? '#ffc928' : '#e6ebf2'}" stroke="${earned ? '#e0a800' : '#cfd8e6'}" stroke-width="5"/><circle cx="50" cy="44" r="24" fill="${earned ? C : '#d6dde8'}"/>
+      <text x="50" y="54" text-anchor="middle" font-family="Fredoka,sans-serif" font-weight="700" font-size="28" fill="#fff">${n}</text></svg>`;
+  }
+  function todayStatus(i) {
+    if (i >= 5) return ['house', 'd_today_weekend', "It's the weekend! No school today."];
+    if (data.settings.holiday) return ['holiday', 'd_today_holiday', "It's the school holidays, so there's no school today."];
+    return ['school', 'd_today_school', 'Today is usually a school day.'];
+  }
+  function renderDaysPanel() {
+    const P = $('daysPanel'), t = D().todayIndex(), DS = D().DAYS, pg = daysProg(player);
+    const y = D().prev(t), tm = D().next(t), [ic, , note] = todayStatus(t);
+    const levelsDone = Object.keys(pg.stars).length;
+    P.innerHTML = `
+      <div class="card today-card">
+        <div class="ytt3"><button data-d="${y}">Yesterday was<b>${DS[y]}</b></button><button class="now" data-d="${t}">Today is<b>${DS[t]}</b></button><button data-d="${tm}">Tomorrow will be<b>${DS[tm]}</b></button></div>
+        <p class="today-note">${Art.pic(ic)}<span>${note}</span></p>
+        <button class="btn sm" id="dToday">${Art.icon('speaker')}Listen</button>
+      </div>
+      <div class="card"><h3>This week</h3><div class="cal">${DS.map((d, i) => `<button class="${dcls(i)}${i === t ? ' today' : ''}" data-d="${i}" aria-label="${d}${i === t ? ', today' : ''}"><b>${D().SHORT[i]}</b>${Art.pic(i >= 5 ? 'house' : data.settings.holiday ? 'holiday' : 'bag')}</button>`).join('')}</div>
+        <div class="cal-key"><span><i style="background:var(--wd-line)"></i>Weekdays${data.settings.holiday ? ' (holidays now)' : ' (school in term time)'}</span><span><i style="background:var(--we-line)"></i>Weekend</span></div></div>
+      <div class="card levels"><h3>Levels</h3><div class="meter"><i style="width:${levelsDone / 5 * 100}%"></i></div><p class="muted">${levelsDone} of 5 levels complete</p>
+        <div class="lvl-path">${D().LEVELS.map(L => { const st = pg.stars[L.n] || 0, open = L.n <= pg.unlocked; return `<button class="lvbtn${open ? '' : ' locked'}${open && !st ? ' next' : ''}" data-level="${L.n}" ${open ? '' : 'aria-disabled="true"'} aria-label="Level ${L.n}, ${L.name}${open ? '' : ', locked'}">${badgeSVG(L.n, !!st)}<b>${L.short}</b><span class="st">${[1, 2, 3].map(k => Art.icon('star', 'ic' + (k <= st ? ' on' : ''))).join('')}</span></button>`; }).join('')}</div>
+        ${pg.cert ? `<button class="btn btn-green certbtn" id="dCert">${Art.icon('star')}My certificate</button>` : ''}</div>
+      <h3 class="sect">Learn</h3><div class="topic-grid" id="dLearn"></div>
+      <h3 class="sect">Play</h3><div class="topic-grid" id="dPlay"></div>`;
+    const tile = (label, icon, colour, fn) => { const b = el('button', 'tile dtile', icon + `<span>${label}</span>`); b.style.setProperty('--tc', colour); b.style.setProperty('--tc-d', shade(colour)); b.onclick = () => { Voice.sfx('tap'); fn(); }; return b; };
+    const wordIcon = (w, c) => `<svg class="ticon" viewBox="0 0 100 100" aria-hidden="true"><rect x="4" y="28" width="92" height="44" rx="12" fill="${c}"/><text x="50" y="60" text-anchor="middle" style="font:700 26px Andika,sans-serif" fill="#fff">${w}</text></svg>`;
+    const picIcon = (...w) => `<svg class="ticon" viewBox="0 0 100 100" aria-hidden="true">${w.map((p, i) => `<svg x="${w.length > 1 ? i * 44 : 10}" y="${w.length > 1 ? 18 + i * 10 : 10}" width="${w.length > 1 ? 56 : 80}" height="${w.length > 1 ? 56 : 80}" viewBox="0 0 100 100"><use href="#w-${p}"/></svg>`).join('')}</svg>`;
+    $('dLearn').append(
+      tile('Listen & say', wordIcon('Mon', '#2fa8ff'), '#2fa8ff', () => openDayCard(t, false)),
+      tile('Learn to spell', wordIcon('W-e-d', '#8b5cf6'), '#8b5cf6', () => openDayCard(2, true)),
+      tile('Weekdays & weekend', picIcon('school', 'house'), '#ff8a3d', () => show('dweek')),
+      tile('Days chant & song', Art.topicIcon ? `<svg class="ticon" viewBox="0 0 100 100"><use href="#o-note" style="--c:#ff6fb5"/></svg>` : '', '#ff6fb5', () => show('dchant')));
+    [['Listen & find', 'find', wordIcon('Fri?', '#2fa8ff'), '#2fa8ff'], ['Missing letters', 'missing', wordIcon('Th_rs', '#3cc47c'), '#3cc47c'], ['Build the word', 'build', wordIcon('S u n', '#f0a400'), '#f0a400'],
+      ['Put in order', 'order', wordIcon('1 2 3', '#ff5a5f'), '#ff5a5f'], ['Weekday or weekend?', 'week', picIcon('bag', 'family'), '#ff8a3d'], ['Yesterday & tomorrow', 'ytt', wordIcon('← →', '#8b5cf6'), '#8b5cf6']]
+      .forEach(([n, g, ic, c]) => $('dPlay').append(tile(n, ic, c, () => startDays({ game: g }))));
+    P.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { Voice.sfx('tap'); openDayCard(+b.dataset.d, false); });
+    P.querySelectorAll('.lvbtn').forEach(b => b.onclick = () => {
+      const n = +b.dataset.level;
+      if (n > pg.unlocked) { b.classList.remove('no'); void b.offsetWidth; Voice.sfx('wrong'); toast('Finish level ' + (n - 1) + ' first!'); return; }
+      Voice.sfx('tap'); startDays({ level: n });
+    });
+    $('dToday').onclick = () => sayToday();
+    if ($('dCert')) $('dCert').onclick = () => show('dcert');
+  }
+  function sayToday() {
+    const t = D().todayIndex();
+    Voice.say(['d_yesterday_was', D().clip(D().prev(t)), { id: 'd_today_is', gap: 0.1 }, D().clip(t), 'd_tomorrow_will', D().clip(D().next(t)), todayStatus(t)[1]]);
+  }
+
+  function startDays(spec) {
+    const steps = D().plan(spec);
+    round = { topic: 'days', days: spec, steps, total: steps.length, i: 0, score: 0, streak: 0, results: [] };
+    $('playStars').innerHTML = starHTML(player.stars);
+    menuTab = 'days';
+    show('play');
+    Voice.state.gb = true;
+    nextQuestion('intro_days');
+  }
+  function daysLevelDone(n, stars) {               // returns extra voice clips for the end of a level
+    const pg = daysProg(player), L = D().LEVELS[n - 1], had = pg.stars[n] || 0, out = [];
+    if (stars < 2) { $('doneText').textContent += ' ' + "Let's practise this level again!"; out.push('d_try_level'); save(); return out; }
+    pg.stars[n] = Math.max(had, stars);
+    document.querySelector('#done .trophy').innerHTML = badgeSVG(n, true);
+    if (!pg.badges.includes(L.badge)) { pg.badges.push(L.badge); out.push('d_badge'); $('doneText').textContent += ` New badge: ${L.badge}!`; }
+    if (n < 5 && pg.unlocked <= n) { pg.unlocked = n + 1; out.push('d_unlocked'); }
+    if (n === 5 && !pg.cert) { pg.cert = Date.now(); out.push('d_certificate'); setTimeout(() => { if (current === 'done') show('dcert'); }, 5200); }
+    save(); return out;
+  }
+
+  /* ----- Days question visuals ----- */
+  function dayCard(i, extra = '') { return `<div class="dcard ${dcls(i)} ${extra}">${D().DAYS[i]}</div>`; }
+  function fillMissing() {
+    if (!q || q.visual.type !== 'missing') return;
+    const w = D().DAYS[q.visual.day];
+    $('visual').querySelectorAll('.gap').forEach(g => { g.textContent = w[+g.dataset.i]; g.classList.add('filled'); });
+  }
+  function renderDaysVisual(v, V) {
+    if (V.type === 'missing') {
+      const w = D().DAYS[V.day];
+      v.insertAdjacentHTML('beforeend', `<button class="mword" aria-label="Hear the word">${w.split('').map((c, i) => V.blanks.includes(i) ? `<span class="gap" data-i="${i}">?</span>` : `<span>${c}</span>`).join('')}</button>`);
+      v.querySelector('.mword').onclick = () => Voice.say([D().clip(V.day)]);
+    } else if (V.type === 'dayseq') {
+      v.insertAdjacentHTML('beforeend', `<div class="dayseq">${V.items.map((x, k) => (k ? '<span class="arrow">→</span>' : '') + (x === '?' ? '<div class="dcard q">?</div>' : dayCard(x))).join('')}</div>`);
+      v.querySelectorAll('.dcard:not(.q)').forEach(c => { c.onclick = () => Voice.say([D().clip(D().DAYS.indexOf(c.textContent))]); });
+    } else if (V.type === 'ytt') {
+      const d = V.day, cells = [['Yesterday', D().prev(d), V.ask === 'yesterday'], ['Today', d, false], ['Tomorrow', D().next(d), V.ask === 'tomorrow']];
+      v.insertAdjacentHTML('beforeend', `<div class="ytt-vis">${cells.map(([lab, i, ask], k) => `<div class="${k === 1 ? 'mid' : ''}"><small>${lab}</small>${ask ? '<div class="dcard q">?</div>' : k === 1 ? dayCard(i) : '<div class="dcard" style="background:#f3f6fb;color:#9aa8bf">…</div>'}</div>`).join('')}</div>`);
+    } else if (V.type === 'week') {
+      v.insertAdjacentHTML('beforeend', `<div class="weekstrip">${D().DAYS.map((d, i) => `<span class="${dcls(i)}">${D().SHORT[i]}</span>`).join('')}</div>`);
+    } else if (V.type === 'arrange') renderArrange(v, V);
+    else if (V.type === 'sort') renderSort(v, V);
+  }
+
+  /* ----- Arrange: build a word from letters, or put days in order (tap, or drag and drop) ----- */
+  function renderArrange(v, V) {
+    const box = el('div', 'arr ' + (V.mode === 'days' ? 'days' : 'letters')), slots = el('div', 'slots'), pool = el('div', 'pool');
+    const st = { filled: V.given, misses: 0 };
+    V.targets.forEach((t, i) => { const s = el('div', 'slot' + (i < V.given ? ' full' : '')); if (i < V.given) s.textContent = t; slots.append(s); });
+    const mark = () => [...slots.children].forEach((s, i) => s.classList.toggle('nextup', i === st.filled));
+    const speak = val => Voice.say([V.mode === 'days' ? D().clip(D().DAYS.indexOf(val)) : 'pl_' + val.toLowerCase()]);
+    function place(tile) {
+      if (locked || !tile.isConnected) return;
+      const want = V.targets[st.filled];
+      if (tile.dataset.v === want) {
+        const s = slots.children[st.filled]; s.textContent = want; s.classList.add('full'); tile.remove();
+        st.filled++; st.misses = 0; pool.querySelectorAll('.hint').forEach(h => h.classList.remove('hint')); mark();
+        Voice.sfx('pop');
+        if (st.filled >= V.targets.length) {
+          if (tries === 0) recordFirst(true);
+          if (V.mode === 'letters') Voice.say(V.targets.map((c, k) => ({ id: 'pl_' + c.toLowerCase(), gap: k === V.targets.length - 1 ? 0.5 : 0.15 })).concat(D().clip(V.day)));
+          setTimeout(() => correctArrange(box), V.mode === 'letters' ? 400 : 0);
+        } else speak(want);
+      } else {
+        tile.classList.remove('no'); void tile.offsetWidth; tile.classList.add('no'); Voice.sfx('wrong');
+        tries++; if (tries === 1) recordFirst(false);
+        if (++st.misses >= 2) { const h = [...pool.children].find(x => x.dataset.v === want); if (h) h.classList.add('hint'); }
+        Voice.say([Q.pick(TRY)]);
+      }
+    }
+    V.pool.forEach(val => {
+      const t = el('button', 'atile'); t.textContent = val; t.dataset.v = val; t.setAttribute('aria-label', val);
+      let sx = 0, sy = 0, drag = false, moved = false;
+      t.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; drag = true; moved = false; t.setPointerCapture(e.pointerId); });
+      t.addEventListener('pointermove', e => {
+        if (!drag) return;
+        if (!moved && Math.hypot(e.clientX - sx, e.clientY - sy) > 10) { moved = true; t.classList.add('dragging'); }
+        if (moved) { t.style.left = e.clientX - t.offsetWidth / 2 + 'px'; t.style.top = e.clientY - t.offsetHeight / 2 + 'px'; }
+      });
+      const end = e => {
+        if (!drag) return; drag = false;
+        if (moved) {
+          t.classList.remove('dragging'); t.style.left = t.style.top = '';
+          const r = slots.getBoundingClientRect();
+          if (e.clientX >= r.left - 20 && e.clientX <= r.right + 20 && e.clientY >= r.top - 30 && e.clientY <= r.bottom + 30) place(t);
+        } else { place(t); }
+      };
+      t.addEventListener('pointerup', end); t.addEventListener('pointercancel', () => { drag = false; t.classList.remove('dragging'); t.style.left = t.style.top = ''; });
+      pool.append(t);
+    });
+    box.append(slots, pool); v.append(box); mark();
+  }
+  // Arranging and sorting record their own result as they go, so the shared success path must not record again
+  function correctArrange(box) { correct(box, true); }
+
+  /* ----- Sort: weekday or weekend baskets ----- */
+  function renderSort(v, V) {
+    const wrap = el('div', 'sortb');
+    wrap.innerHTML = `<div class="bins"><button class="bin wd" data-b="wd">${Art.pic('school')}<h4>Weekdays</h4><div class="in"></div></button><button class="bin we" data-b="we">${Art.pic('house')}<h4>Weekend</h4><div class="in"></div></button></div><div class="spool"></div>`;
+    const spool = wrap.querySelector('.spool'); let sel = null, placed = 0;
+    const drop = (tile, bin) => {
+      if (locked || !tile) return;
+      const i = +tile.dataset.i, right = (i < 5 ? 'wd' : 'we') === bin.dataset.b;
+      if (right) {
+        bin.querySelector('.in').append(el('span', null, D().SHORT[i])); tile.remove(); placed++; sel = null; Voice.sfx('pop');
+        wrap.querySelectorAll('.bin').forEach(b => b.classList.remove('armed'));
+        if (placed === 7) { if (tries === 0) recordFirst(true); setTimeout(() => correctArrange(wrap), 200); }
+      } else {
+        tile.classList.remove('no'); void tile.offsetWidth; tile.classList.add('no'); Voice.sfx('wrong');
+        tries++; if (tries === 1) recordFirst(false);
+        Voice.say([D().clip(i), i < 5 ? 'd_school_day' : 'd_weekend_day']);
+      }
+    };
+    V.pool.forEach(i => {
+      const t = el('button', 'atile'); t.textContent = D().DAYS[i]; t.dataset.i = i; t.setAttribute('aria-label', D().DAYS[i]);
+      let sx = 0, sy = 0, drag = false, moved = false;
+      t.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; drag = true; moved = false; t.setPointerCapture(e.pointerId); });
+      t.addEventListener('pointermove', e => { if (!drag) return; if (!moved && Math.hypot(e.clientX - sx, e.clientY - sy) > 10) { moved = true; t.classList.add('dragging'); } if (moved) { t.style.left = e.clientX - t.offsetWidth / 2 + 'px'; t.style.top = e.clientY - t.offsetHeight / 2 + 'px'; } });
+      t.addEventListener('pointerup', e => {
+        if (!drag) return; drag = false;
+        if (moved) { t.classList.remove('dragging'); t.style.left = t.style.top = ''; const b = [...wrap.querySelectorAll('.bin')].find(b => { const r = b.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; }); if (b) drop(t, b); }
+        else { spool.querySelectorAll('.sel').forEach(x => x.classList.remove('sel')); sel = t; t.classList.add('sel'); wrap.querySelectorAll('.bin').forEach(b => b.classList.add('armed')); Voice.say([D().clip(i)]); }
+      });
+      spool.append(t);
+    });
+    wrap.querySelectorAll('.bin').forEach(b => b.addEventListener('click', () => { if (sel) drop(sel, b); else Voice.say([b.dataset.b === 'wd' ? 'd_weekday' : 'd_weekend']); }));
+    v.append(wrap);
+  }
+
+  /* ----- Day card: listen (normal / slow), say it, spell it ----- */
+  let dcDay = 0;
+  function openDayCard(i, spell) {
+    dcDay = i; drawDayCard(); $('dayCard').hidden = false;
+    if (spell) spellDay(); else hearDay(false);
+  }
+  function drawDayCard() {
+    const w = D().DAYS[dcDay], word = $('dcWord');
+    word.className = 'dc-word rd ' + dcls(dcDay);
+    word.innerHTML = w.split('').map(c => `<span>${c}</span>`).join('');
+    $('dcTip').textContent = dcDay === 2 ? 'Tricky! The first d is quiet: we say "Wenz-day".' : dcDay === 3 ? 'Tricky! t and h make one sound: th.' : dcDay === 1 ? 'Tuesday: u and e say "oo".' : '';
+    $('dcSay').hidden = true;
+    $('dcPos').textContent = `${dcDay + 1} of 7`;
+  }
+  function hearDay(slow) {
+    $('dcSay').hidden = true;
+    Voice.state.gb = true;
+    Voice.say([D().clip(dcDay) + (slow ? '_slow' : ''), { id: 'd_say_it', onStart: () => { $('dcSay').hidden = false; } }]);
+  }
+  function spellDay() {
+    const w = D().DAYS[dcDay], spans = [...$('dcWord').children];
+    const items = [{ id: 'd_lets_spell', gap: 0.1 }, { id: D().clip(dcDay), gap: 0.4 }];
+    w.split('').forEach((c, k) => items.push({ id: 'pl_' + c.toLowerCase(), gap: 0.3, onStart: () => { spans.forEach(s => s.classList.remove('on')); spans[k].classList.add('on'); } }));
+    items.push({ id: D().clip(dcDay), gap: 0.4, onStart: () => spans.forEach(s => s.classList.remove('on')) });
+    if (dcDay === 2) items.push({ id: 'd_tip_wed', onStart: () => spans[2].classList.add('quiet') });
+    if (dcDay === 3) items.push({ id: 'd_tip_thu', onStart: () => { spans[0].classList.add('on'); spans[1].classList.add('on'); } });
+    Voice.state.gb = true;
+    Voice.say(items);
+  }
+  $('dcHear').onclick = () => hearDay(false);
+  $('dcSlow').onclick = () => hearDay(true);
+  $('dcSpell').onclick = () => spellDay();
+  $('dcPrev').onclick = () => { dcDay = D().prev(dcDay); drawDayCard(); hearDay(false); };
+  $('dcNext').onclick = () => { dcDay = D().next(dcDay); drawDayCard(); hearDay(false); };
+  $('dcClose').onclick = () => { $('dayCard').hidden = true; Voice.stop(); };
+
+  /* ----- Weekdays & weekend explainer ----- */
+  enter.dweek = () => {
+    Voice.state.gb = true;
+    const chip = i => `<button class="chip ${dcls(i)}" data-d="${i}">${D().DAYS[i]}</button>`;
+    $('dwAll').innerHTML = [0, 1, 2, 3, 4, 5, 6].map(chip).join('');
+    $('dwWd').innerHTML = [0, 1, 2, 3, 4].map(chip).join('');
+    $('dwWe').innerHTML = [5, 6].map(chip).join('');
+    $('dwPicsWd').innerHTML = Art.pic('school') + Art.pic('bag');
+    $('dwPicsWe').innerHTML = Art.pic('house') + Art.pic('family') + Art.pic('ball');
+    $('dwPicsHol').innerHTML = Art.pic('holiday');
+    document.querySelectorAll('#dweek [data-d]').forEach(b => b.onclick = () => Voice.say([D().clip(+b.dataset.d)]));
+    Voice.say(['d_ex_week']);
+  };
+  document.querySelectorAll('[data-say]').forEach(b => b.addEventListener('click', () => { Voice.state.gb = true; Voice.say([b.dataset.say]); }));
+  $('dwPlay').addEventListener('click', () => { Voice.sfx('tap'); startDays({ game: 'week' }); });
+
+  /* ----- Chant on the week wheel ----- */
+  enter.dchant = () => {
+    Voice.state.gb = true;
+    const W = $('wheel'); W.querySelectorAll('.wday').forEach(x => x.remove());
+    D().DAYS.forEach((d, i) => {
+      const a = (-90 + i * 360 / 7) * Math.PI / 180, b = el('button', 'wday ' + dcls(i), d);
+      b.style.left = 50 + 38 * Math.cos(a) + '%'; b.style.top = 50 + 38 * Math.sin(a) + '%';
+      b.onclick = () => Voice.say([D().clip(i)]);
+      W.append(b);
+    });
+  };
+  $('chantBtn').addEventListener('click', () => {
+    const W = [...$('wheel').querySelectorAll('.wday')], on = i => { W.forEach(x => x.classList.remove('on')); if (W[i]) W[i].classList.add('on'); };
+    const items = [];
+    for (let r = 0; r < 2; r++) D().DAYS.forEach((d, i) => items.push({ id: D().clip(i), gap: 0.3, onStart: () => on(i) }));
+    items.push({ id: 'd_chant_end', onStart: () => on(-1) });
+    Voice.state.gb = true; Voice.say(items).then(() => on(-1));
+  });
+  $('chantSong').addEventListener('click', () => { songIdx = SONGS.LIST.findIndex(s => s.id === 'days'); show('sing'); });
+
+  /* ----- Certificate ----- */
+  enter.dcert = () => {
+    const pg = daysProg(player);
+    if (!pg.cert) return show('menu');
+    $('certCard').innerHTML = `<div class="trophy-s">${Art.obj('trophy')}</div><p>Certificate of Mastery</p><h2>Days of the Week</h2><p>This is to say that</p><div class="who"></div>
+      <p>can recognise, say, spell and order the seven days of the week, and knows about weekdays, the weekend, yesterday, today and tomorrow.</p>
+      <div class="badges-row">${[1, 2, 3, 4, 5].map(n => badgeSVG(n, true)).join('')}</div><p>${new Date(pg.cert).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</p>`;
+    $('certCard').querySelector('.who').textContent = player.name;
+    Voice.state.gb = true; Voice.say(['d_certificate']);
+    [0, 400, 800].forEach(d => setTimeout(() => Confetti.burst(innerWidth * (0.2 + Math.random() * 0.6), innerHeight * 0.3, 60, 1.2), d));
+  };
+  $('certPrint').addEventListener('click', () => { try { window.print(); } catch (e) {} });
+
   /* ---------- Grown-ups area (behind a simple sum) ---------- */
   // In-app yes/no dialog (system confirm() pop-ups are blocked in some hosts)
   function ask(text) {
@@ -800,13 +1084,13 @@
   $('gateA').addEventListener('keydown', e => { if (e.key === 'Enter') tryGate(); });
 
   $('setLimit').addEventListener('change', e => { data.settings.limit = +e.target.value; data.session.used = 0; data.session.hinted = false; save(); });
-  [['setVoice', 'voice'], ['setAuto', 'auto'], ['setSfx', 'sfx'], ['setUK', 'uk'], ['setGH', 'gh']].forEach(([id, k]) => {
+  [['setVoice', 'voice'], ['setAuto', 'auto'], ['setSfx', 'sfx'], ['setUK', 'uk'], ['setGH', 'gh'], ['setHoliday', 'holiday']].forEach(([id, k]) => {
     $(id).addEventListener('change', e => { data.settings[k] = e.target.checked; applySettings(); save(); });
   });
 
   enter.parent = () => {
     $('setVoice').checked = data.settings.voice; $('setAuto').checked = data.settings.auto; $('setSfx').checked = data.settings.sfx;
-    $('setUK').checked = data.settings.uk; $('setGH').checked = data.settings.gh; $('setLimit').value = String(data.settings.limit || 0);
+    $('setUK').checked = data.settings.uk; $('setGH').checked = data.settings.gh; $('setLimit').value = String(data.settings.limit || 0); $('setHoliday').checked = !!data.settings.holiday;
     $('voiceNote').textContent = Voice.usingClips ? 'Voice: built-in recorded voice, works offline.' : 'Voice: using this device\'s own voice (recorded voice could not load).';
     const box = $('reports'); box.replaceChildren();
     if (!data.players.length) box.append(el('div', 'card', '<p class="muted">No players yet.</p>'));
@@ -824,6 +1108,8 @@
       });
       c.append(el('table', null, `<tr><th>Skill</th><th>Level</th><th>Answered</th><th>Right first time</th></tr>${rows}`));
       c.append(skillsBox(p));
+      const dpg = daysProg(p), done = Object.keys(dpg.stars).length;
+      c.append(el('p', 'muted', `Days of the week: ${done} of 5 levels complete${dpg.badges.length ? ' · badges: ' + dpg.badges.join(', ') : ''}${dpg.cert ? ' · certificate earned ' + new Date(dpg.cert).toLocaleDateString('en-GB') : ''}`));
       const act = el('div', 'actions');
       const sel = el('select', null, [3, 4, 5, 6, 7].map(n => `<option value="${n}"${n === p.age ? ' selected' : ''}>Age ${n}</option>`).join(''));
       sel.setAttribute('aria-label', 'Age');

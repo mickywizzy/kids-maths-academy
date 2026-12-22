@@ -8,6 +8,29 @@ Version numbers follow **MAJOR.MINOR.PATCH**:
 
 The version is shown at the bottom of the start screen and of the grown-ups area.
 
+## 2.5.0 (22 December 2026)
+Voice quality for Phonics and Days of the week (British voice):
+- **Voice choice checked by measurement.** All 8 British voices in the Kokoro model were scored with Microsoft's DNSMOS speech-quality model. None beat the current voice (bf_emma) by a meaningful margin (overall 3.25 to 3.42), so it stays, which also keeps the letter sounds already approved by ear.
+- **Pronunciation checked word by word.** The sound-by-sound transcription of all 162 British clips was audited for American features: none found. Day names are authentically British (Tuesday "tyoo-zday", Wednesday "Wenz-day").
+- **Fixed:** short words shown on their own (is, it, at, in, on, up, am, an) were read as weak, unstressed words; they now use the clear, stressed form.
+- **Slower, calmer pace** for Reception: instructions at 0.82 speed, words at 0.8, with teacher-style wording ("Listen carefully. Which letter makes this sound?") and natural pauses at commas and full stops.
+- **Even volume.** Every British clip is normalised to the same loudness (-18 LUFS) with a gentle peak limiter: 90% of clips are now within 0.3 dB of each other, against 3.7 dB before (letter sounds were 2.5 dB quieter than the instructions).
+- **Clearer audio.** Rumble below 70 Hz removed, and clips encoded at 64 kbps so the hiss that tells s, sh, f and th apart is kept.
+- **Teaching pauses.** The target sound is said twice after a pause; blending is clear sound talk (c … a … t … then "cat"); longer pauses between parts and between spelled letters.
+- **New Phase 3 trigraphs** in Phonics level 3: ear, air, ure.
+- Measured quality (DNSMOS P.808): words 3.86 to 4.02, instructions 4.14 to 4.18, praise 4.06 to 4.18. The approved letter sounds are unchanged apart from volume.
+
+## 2.4.0 (22 December 2026)
+- New **Days of the week** module, on a third menu tab (Maths / Phonics / Days), for ages 4 to 6.
+  - **Today card** from the device's date: "Yesterday was… Today is… Tomorrow will be…", with a note for weekends and school holidays.
+  - **Weekly calendar** (Monday to Sunday): today highlighted, weekdays in blue, the weekend in orange, school-bag and home pictures. Tap a day to hear and spell it.
+  - **Learn:** Listen & say (normal and slow, then "Now you say it!"), Learn to spell (each letter read and highlighted, with tips for Wednesday's quiet d and Thursday's th), a Weekdays & weekend explainer (school, home and family pictures; holidays and bank holidays explained) and a chant on a week wheel that shows the days going round.
+  - **Play:** Listen & find, Missing letters (one letter, two letters, then tricky ones), Build the word (tap or drag the letters), Put in order (3 days, across the weekend, all 7 from Monday), Weekday or weekend (sorting baskets and a quiz) and Yesterday & tomorrow.
+  - **Five levels** (Recognition, Spelling, Sequencing, Understanding, Mastery) that unlock in order, with stars, a progress bar, five badges and a printable **mastery certificate**. No timers or penalties: mistakes get a gentle "try again" and, after two tries, a hint.
+- New original **Days of the Week** song in Song time (new "Learning songs" group).
+- Grown-ups: a **School holidays now** switch, so the app never calls a weekday a school day during the holidays; Days progress, badges and certificate in the progress report.
+- British voice throughout the module (62 new clips, including slow versions of each day).
+
 ## 2.3.0 (21 December 2026)
 - New **Phonics** section: a Maths / Phonics switch on the main menu.
 - **Letter recognition**: find letters by name, match capital to small letters, look-alike letters (b d p q) at level 3, and trace lowercase letters on writing lines.

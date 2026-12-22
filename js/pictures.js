@@ -59,6 +59,17 @@
     egg: `<ellipse cx="50" cy="52" rx="28" ry="36" fill="#fff5dc" stroke="#e8d9b0" stroke-width="3"/><ellipse cx="40" cy="36" rx="7" ry="11" fill="#fff" transform="rotate(20 40 36)"/>`,
     umbrella: `<path d="M50 14C26 14 8 32 8 52c6-6 14-6 20 0 6-6 16-6 22 0 6-6 16-6 22 0 6-6 14-6 20 0 0-20-18-38-42-38z" fill="#8b5cf6"/>
       <path d="M50 14c-10 8-14 22-14 38M50 14c10 8 14 22 14 38" stroke="#6d3fe0" stroke-width="2" fill="none"/><path d="M50 52v32c0 8-12 8-12 0" stroke="#2b2b3a" stroke-width="5" fill="none" stroke-linecap="round"/>`,
+    school: `<rect x="10" y="40" width="80" height="48" fill="#ff8a8a"/><polygon points="6,42 50,16 94,42" fill="#c8373c"/><rect x="40" y="58" width="20" height="30" rx="2" fill="#8b5a2b"/>
+      ${[16, 66].map(x => `<rect x="${x}" y="50" width="16" height="14" rx="2" fill="#bfe7ff"/><rect x="${x}" y="70" width="16" height="12" rx="2" fill="#bfe7ff"/>`).join('')}
+      <circle cx="50" cy="32" r="7" fill="#fff"/><path d="M50 28v4l3 2" stroke="#2b2b3a" stroke-width="1.6" fill="none"/><rect x="48" y="4" width="2" height="14" fill="#2b2b3a"/><path d="M50 4h12l-3 4 3 4H50z" fill="#3cc47c"/>`,
+    house: `<rect x="18" y="46" width="64" height="44" fill="#ffd27a"/><polygon points="10,50 50,14 90,50" fill="#ff8a3d"/><rect x="62" y="20" width="10" height="18" fill="#c8373c"/>
+      <rect x="42" y="62" width="16" height="28" rx="2" fill="#8b5a2b"/><circle cx="54" cy="77" r="1.6" fill="#ffd27a"/><rect x="24" y="56" width="12" height="12" rx="2" fill="#bfe7ff"/><rect x="64" y="56" width="12" height="12" rx="2" fill="#bfe7ff"/>
+      <path d="M2 92h96" stroke="#6fcf6a" stroke-width="6" stroke-linecap="round"/>`,
+    family: `${[[26, 30, '#8b5cf6', 1], [74, 30, '#2fa8ff', 1], [50, 52, '#ff6fb5', .7]].map(([x, y, c, k]) => `<circle cx="${x}" cy="${y}" r="${11 * k}" fill="#c98a5a"/><path d="M${x - 14 * k} ${y + 52 * k}c0-${26 * k} ${28 * k}-${26 * k} ${28 * k} 0z" fill="${c}"/><circle cx="${x - 3.5 * k}" cy="${y - 1}" r="1.6" fill="#2b2b3a"/><circle cx="${x + 3.5 * k}" cy="${y - 1}" r="1.6" fill="#2b2b3a"/><path d="M${x - 4 * k} ${y + 4 * k}q${4 * k} ${3 * k} ${8 * k} 0" stroke="#2b2b3a" stroke-width="1.4" fill="none"/>`).join('')}
+      <path d="M38 64l8 2M62 64l-8 2" stroke="#c98a5a" stroke-width="4" stroke-linecap="round"/><path d="M50 8c-4-6-12-2-8 4l8 7 8-7c4-6-4-10-8-4z" fill="#ff5a5f"/>`,
+    holiday: `<g stroke="#ffb02e" stroke-width="5" stroke-linecap="round">${Array.from({ length: 10 }, (_, i) => { const a = i * 36 * Math.PI / 180; return `<line x1="${50 + 30 * Math.cos(a)}" y1="${46 + 30 * Math.sin(a)}" x2="${50 + 40 * Math.cos(a)}" y2="${46 + 40 * Math.sin(a)}"/>`; }).join('')}</g>
+      <circle cx="50" cy="46" r="24" fill="#ffd23f"/><rect x="34" y="38" width="13" height="9" rx="3" fill="#2b2b3a"/><rect x="53" y="38" width="13" height="9" rx="3" fill="#2b2b3a"/><path d="M47 42h6" stroke="#2b2b3a" stroke-width="2"/>
+      <path d="M40 54q10 8 20 0" stroke="#2b2b3a" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M6 92q22-12 44 0t44 0" fill="#f6dfa0"/>`,
     kite: `<path d="M50 6L80 40 50 74 20 40z" fill="#e8434a"/><path d="M50 6v68M20 40h60" stroke="#fff" stroke-width="2.5"/><path d="M50 6L80 40 50 40z" fill="#ffc928"/><path d="M50 40L20 40 50 74z" fill="#ffc928"/>
       <path d="M50 74q-6 8 0 14t0 10" stroke="#2b2b3a" stroke-width="2" fill="none"/><path d="M44 84l12-4-2 8zM42 94l12-4-2 8z" fill="#2fa8ff"/>`
   };

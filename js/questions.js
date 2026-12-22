@@ -250,7 +250,7 @@
   const ORDER = 's a t p i n m d g o c k e u r h b f l j v w x y z q'.split(' ');   // school teaching order
   const SOUND_OF = { c: 'k', ck: 'k', ll: 'l', ss: 's', ff: 'f', q: 'qu' };
   const LOOKALIKE = [['b', 'd', 'p', 'q'], ['m', 'n', 'u', 'h'], ['i', 'l', 'j', 't'], ['v', 'w', 'y', 'x'], ['c', 'o', 'e', 'a'], ['f', 't', 'k', 'l']];
-  const DIGRAPHS = ['ch', 'sh', 'th', 'ng', 'qu', 'ai', 'ee', 'igh', 'oa', 'oo', 'ar', 'or', 'ur', 'ow', 'oi'];
+  const DIGRAPHS = ['ch', 'sh', 'th', 'ng', 'qu', 'ai', 'ee', 'igh', 'oa', 'oo', 'ar', 'or', 'ur', 'ow', 'oi', 'ear', 'air', 'ure'];
   // Words split into their sounds: graphemes joined by "-", "=" overrides the sound (is = i-s=z)
   const BLEND = [
     ['a-t', 'i-n', 'i-t', 'i-s=z', 'o-n', 'u-p', 'a-n', 'a-m'],
@@ -283,31 +283,31 @@
     const opts = shuffle([L, ...others]).map(letterOpt);
     if (s >= 2 && Math.random() < 0.35)
       return { prompt: 'Find the small letter that matches the big letter.', say: ['p_match_big'], visual: { type: 'letter', text: L.toUpperCase() }, options: opts, answer: L, reveal: 'letter' };
-    return { prompt: `Can you find the letter ${L}?`, say: ['p_find_letter', 'pl_' + L], visual: { type: 'listen' }, options: opts, answer: L, reveal: 'letter' };
+    return { prompt: `Can you find the letter ${L}?`, say: [{ id: 'p_find_letter', gap: 0.25 }, 'pl_' + L], visual: { type: 'listen' }, options: opts, answer: L, reveal: 'letter' };
   };
 
   T.ph_sounds = s => {
     if (s === 3 && Math.random() < 0.7) {                       // two- and three-letter sounds
       const g = pick(DIGRAPHS);
       const opts = shuffle([g, ...shuffle(DIGRAPHS.filter(x => x !== g)).slice(0, 3)]).map(letterOpt);
-      return { prompt: 'Which letters make this sound?', say: ['p_which_letter', { id: 'ps_' + g, gap: 0.3 }], visual: { type: 'listen' }, options: opts, answer: g, reveal: 'sound', sound: g };
+      return { prompt: 'Which letters make this sound?', say: [{ id: 'p_which_letter', gap: 0.6 }, { id: 'ps_' + g, gap: 0.9 }, 'ps_' + g], visual: { type: 'listen' }, options: opts, answer: g, reveal: 'sound', sound: g };
     }
     if (s >= 2 && Math.random() < 0.5) {                        // first sound of a picture word
       const w = pick(STARTS), first = w[0];
       const opts = soundOpts(first, ORDER.slice(0, 20), nOpts(s));
-      return { prompt: 'What sound does this start with?', say: ['p_starts', 'pw_' + w], visual: { type: 'picture', word: w }, options: opts, answer: first, reveal: 'sound', sound: SOUND_OF[first] || first };
+      return { prompt: 'What sound does this start with?', say: [{ id: 'p_starts', gap: 0.5 }, 'pw_' + w], visual: { type: 'picture', word: w }, options: opts, answer: first, reveal: 'sound', sound: SOUND_OF[first] || first };
     }
     const pool = s === 1 ? ORDER.slice(0, 8) : ORDER.slice(0, 20);
     const L = pick(pool);
     const opts = soundOpts(L, pool, nOpts(s));
-    return { prompt: 'Which letter makes this sound?', say: ['p_which_letter', { id: 'ps_' + (SOUND_OF[L] || L), gap: 0.3 }], visual: { type: 'listen' }, options: opts, answer: L, reveal: 'sound', sound: SOUND_OF[L] || L };
+    return { prompt: 'Which letter makes this sound?', say: [{ id: 'p_which_letter', gap: 0.6 }, { id: 'ps_' + (SOUND_OF[L] || L), gap: 0.9 }, 'ps_' + (SOUND_OF[L] || L)], visual: { type: 'listen' }, options: opts, answer: L, reveal: 'sound', sound: SOUND_OF[L] || L };
   };
 
   T.ph_blend = s => {
     const list = BLEND[s - 1], w = pick(list), sg = segs(w), word = wordOf(w);
     const others = shuffle(list.filter(x => x !== w)).slice(0, 2).map(wordOf);
     if (s === 1)                                                // hear the sounds, tap the written word
-      return { prompt: 'Listen to the sounds. Which word is it?', say: ['p_listen_blend', ...sg.map(x => ({ id: 'ps_' + x.s, gap: 0.45 }))], visual: { type: 'listen' },
+      return { prompt: 'Listen to the sounds. Which word is it?', say: [{ id: 'p_listen_blend', gap: 0.6 }, ...sg.map(x => ({ id: 'ps_' + x.s, gap: 0.55 }))], visual: { type: 'listen' },
         options: shuffle([word, ...others]).map(x => ({ kind: 'word', value: x, label: x })), answer: word, reveal: 'word', word };
     return { prompt: 'Tap the sound buttons, then blend them. Which picture is it?', say: ['p_blend'], visual: { type: 'blend', segs: sg, word },
       options: shuffle([word, ...others]).map(x => ({ kind: 'pic', value: x, label: x })), answer: word, reveal: 'blend', word };
@@ -346,6 +346,7 @@
 
   // The clip ids that reveal a wrong answer
   function revealSay(q) {
+    if (Array.isArray(q.reveal)) return q.reveal;     // Days questions carry their own reveal clips
     if (q.reveal === 'num') return ['reveal', N(q.revealNum ?? Number(q.answer))];
     if (q.reveal === 'shape') return ['reveal_this', 'is_' + q.answer];
     if (q.reveal === 'same') return ['same'];

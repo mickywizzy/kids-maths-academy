@@ -4,7 +4,7 @@ Voice-guided maths app for children aged 3 to 7 (shown in the app as "Reception 
 Live at https://mickywizzy.github.io/kids-maths-academy/ (GitHub Pages, repository `mickywizzy/kids-maths-academy`, public, branch `main`, root folder).
 
 ## Current state
-- Version **2.2.0** is live (verified 21 December 2026); **2.3.0** (Phonics steps 1 to 3) is built and waiting for the owner to upload. See `CHANGELOG.md`.
+- **2.3.0** is live (checked 22 December 2026), missing 84 clips from its second upload zip. 2.4.0 (Days) was never uploaded. **2.5.0** (voice quality) is built; its upload zips are made against the live 2.3.0 state, so they include 2.4.0 and the missing clips. See `CHANGELOG.md`.
 - Plain HTML, CSS and JavaScript with no build step and no frameworks. Classic `<script>` tags (not modules), so the scripts share globals.
 - Installable PWA that works offline (`sw.js`, `manifest.webmanifest`). Progress is kept in `localStorage` under the key `reception-maths-v2`, so saved data must keep loading.
 
@@ -12,6 +12,15 @@ Live at https://mickywizzy.github.io/kids-maths-academy/ (GitHub Pages, reposito
 - MAJOR.MINOR.PATCH: MAJOR = rebuild or reset, MINOR = new games or features, PATCH = fixes only.
 - Every change the owner asks for gets a version bump: run `node tools/set_version.js X.Y.Z` (updates `VERSION`, `js/version.js` and `sw.js`), add a `## X.Y.Z` section to `CHANGELOG.md`, commit, and tag `vX.Y.Z`.
 - Name zips with the version, e.g. `kids-maths-academy-vX.Y.Z.zip`.
+
+## After every build (owner's standing instruction)
+Always finish a build by sending the owner, with SendUserFile:
+1. **Full project zip**: `git archive` of the release tag, named `kids-maths-academy-vX.Y.Z.zip`, prefix folder `kids-maths-academy/`.
+2. **Upload zips** for manual upload on github.com, each under 100 files: `kids-maths-vX.Y.Z-update-1-app-files.zip` (changed non-audio files, keeping folders), then `…-update-2-voice-part-a.zip`, `…-update-3-voice-part-b.zip` (new audio, split so each is under 100).
+   - Build the file list from `git diff --name-only <live version tag> vX.Y.Z`, plus any files the live-site check finds missing.
+   - Before building, check the live site file-for-file to learn what is really there; past uploads have silently missed a zip.
+3. **A "download all" bundle, sent straight after the table of upload zips**: `kids-maths-vX.Y.Z-upload-all.zip` holding every upload zip in one file, so the owner can save them with one tap.
+4. Step-by-step upload instructions as a table (# / file / what to drag in), then update this file (the memory) with the new state.
 
 ## How the owner deploys (important)
 - The owner uploads files on github.com (Add file → Upload files). Cloud sessions have not been able to push: the GitHub link isn't active, and the GitHub connector can't create repos or push binary files.
@@ -29,16 +38,28 @@ Live at https://mickywizzy.github.io/kids-maths-academy/ (GitHub Pages, reposito
 ## Phonics plan (owner-approved, delivered in stages)
 Six steps in this order, each a tile on the Phonics side of the menu:
 1. Letter recognition (2.3.0)  2. Phonics, letter sounds (2.3.0)  3. Blending, sound buttons c + a + t = cat (2.3.0)
-4. Word reading, 3- to 6-letter words (2.4.0)  5. Sentence reading, 2- and 3-word sentences up to "The cat sat on the mat." (2.5.0)
-6. Reading comprehension: read, then answer "Where did the cat sit?" by tapping "On the mat." (2.5.0)
+4. Word reading, 3- to 6-letter words (next: 2.6.0)  5. Sentence reading, 2- and 3-word sentences up to "The cat sat on the mat." (2.7.0)
+6. Reading comprehension: read, then answer "Where did the cat sit?" by tapping "On the mat." (2.7.0)
 - Phonics uses the British voice `bf_emma` (`p_`, `ps_` sounds, `pl_` letter names, `pw_` words, `gb_` British copies of shared clips, switched on with `Voice.state.gb`).
-- The 42 letter sounds use style "A" (held sounds stretched, stop sounds clipped with no "uh"), approved by the owner by ear. Sound symbols are in `SOUNDS` in `tools/build_voice.py`.
+- The 45 letter sounds (42 approved, plus trigraphs ear, air, ure added in 2.5.0) use style "A" (held sounds stretched, stop sounds clipped with no "uh"), approved by the owner by ear. Sound symbols are in `SOUNDS` in `tools/build_voice.py`.
 - School teaching order s a t p i n m d g o c k... Lowercase first. The Andika font is used for all reading text (single-storey a and g).
 - Choices must never contain two letters with the same sound (c/k); the tests check this.
 - A word with a picture needs a drawing in `js/pictures.js` (or a reused symbol) and a `pw_` clip.
 
+## Days of the week module (2.4.0)
+- Third menu tab "Days"; logic in `js/days.js` (day 0 = Monday; `todayIndex()` uses the device date). Questions carry their own `reveal` clip list.
+- Owner's brief: ages 4 to 6, UK Reception/Year 1, British English, no timers or penalties, never assume a weekday is a school day in holidays (grown-ups switch `settings.holiday`).
+- Progress per player in `daysProg` {unlocked, stars, badges, cert}; a level needs 60% (2 stars) to unlock the next; level 5 gives the certificate.
+- Voice clips: `dw_<day>` (+ `_slow`), `d_` prompts, all British (`bf_emma`).
+
+## Voice quality rules (owner's brief, 2.5.0)
+- British clips: Kokoro `bf_emma` (best British voice by DNSMOS and the model's own grades), speed 0.82 for instructions and 0.8 for words, normalised to -18 LUFS, limiter, 70 Hz high-pass, 64 kbps (`finish_gb` in `tools/build_voice.py`). Rebuild them with `--british`.
+- Words shown alone must use stressed forms (`WORD_PHON`). Audit pronunciation with the espeak transcription; linking r ("are in") is correct British, not an error.
+- Pure phonemes only (no added "uh"); pauses: sound twice after a 0.6 s pause, sound talk with 0.5 s gaps then 0.8 s before the word.
+- Measure, don't guess: DNSMOS (`pip install speechmos`, offline) for quality and pyloudnorm for loudness. Then give the owner a before/after listening page, since Claude can't hear.
+
 ## Voice
-- 330 MP3 clips in `audio/`, made with the Kokoro-82M TTS model: voice `af_heart` (maths, speed 0.9) and `bf_emma` (Phonics) (`tools/build_voice.py`; model files come from the GitHub releases of thewh1teagle/kokoro-onnx). The script only creates missing clips unless given `--all`.
+- 397 MP3 clips in `audio/`, made with the Kokoro-82M TTS model: voice `af_heart` (maths, speed 0.9) and `bf_emma` (Phonics) (`tools/build_voice.py`; model files come from the GitHub releases of thewh1teagle/kokoro-onnx). The script only creates missing clips unless given `--all`.
 - `js/clips.js` (generated) maps clip id to text; it's also the device-voice fallback.
 - Questions may only use numbers that have clips: 0 to 20, 25, 30, 35, 40, 45, 50, 60, 70, 80, 90, 100.
 - Preload only a small core set of clips (decoding all of them would use too much phone memory); the rest load on demand from the offline cache.
@@ -51,12 +72,13 @@ Six steps in this order, each a tile on the Phonics side of the menu:
 - `js/voice.js`: clip player (Web Audio), device-voice fallback, sound effects, confetti
 - `js/songs.js`: songs (`syllable/NOTE/beats`) and the synthesised band
 - `js/trace.js`: stroke paths for digits and lowercase letters (tracing)
-- `js/pictures.js`: word pictures for Phonics
+- `js/pictures.js`: word pictures for Phonics and Days
+- `js/days.js`: Days of the week data, dates and question generator
 - `tools/`: `build_voice.py`, `build_sw.js` (run after changing any file), `set_version.js`, `make_icons.js`
 
 ## Tests (run before every release)
 - `node tests/questions.test.js` and `node tests/songs.test.js`
-- With `python3 -m http.server 8765` running: `node tests/e2e.js`, `node tests/songs.e2e.js`, `node tests/features.e2e.js`, `node tests/phonics.e2e.js` (Playwright; force clicks because of pulsing buttons)
+- With `python3 -m http.server 8765` running: `node tests/e2e.js`, `node tests/songs.e2e.js`, `node tests/features.e2e.js`, `node tests/phonics.e2e.js`, `node tests/days.e2e.js`, plus `node tests/days.test.js` (Playwright; force clicks because of pulsing buttons)
 
 ## Ideas the owner may ask for later
 - iOS / Android store apps via Capacitor (needs a Mac and the US$99/year Apple Developer account for iOS; US$25 one-time for Google Play). Native would let sound play with the silent switch on.

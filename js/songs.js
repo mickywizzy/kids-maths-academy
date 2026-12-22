@@ -64,6 +64,13 @@ const SONGS = (() => {
     'build/G4/1.5 it/A4/.5 up/G4/1 with/F4/1 wood/E4/1 and/F4/1 clay,/G4/2',
     'my/D4/2 fair/G4/2 la-/E4/1 dy!/C4/3'];
 
+  // An original chant written for this app: the seven days in order, in four lines
+  const days = [
+    'Mon-/C4/1 day,/E4/1 Tues-/G4/1 day,/E4/1 Wednes-/F4/1 day/A4/1 too,/G4/2',
+    'Thurs-/F4/1 day,/F4/1 Fri-/E4/1 day,/E4/1 school/D4/1 is/D4/1 through!/C4/2',
+    'Sat-/G4/.5 ur-/G4/.5 day,/G4/1 Sun-/E4/1 day,/E4/1 play/F4/1 all/F4/1 day,/E4/2',
+    'Sev-/D4/.5 en/D4/.5 days,/E4/1 then/F4/1 start/E4/.5 a-/D4/.5 gain,/C4/1 hoo-/G4/1 ray!/C5/2'];
+
   const LIST = [
     { id: 'birthday', title: 'Happy Birthday', group: 'Birthday', icon: 'cake', theme: 'party', bpm: 104, bar: 3, pickup: 1,
       verses: [birthday, birthday], chords: [[0, 'C'], [4, 'G'], [10, 'C'], [16, 'F'], [19, 'C'], [21, 'G'], [22, 'C']] },
@@ -81,6 +88,8 @@ const SONGS = (() => {
       verses: [rowboat, rowboat], chords: [[0, 'C'], [18, 'G'], [21, 'C']] },
     { id: 'mary', title: 'Mary Had a Little Lamb', group: 'Fun songs', icon: 'sheep', theme: 'meadow', bpm: 112, bar: 4, transpose: 12,
       verses: [mary('Ma-'), mary2], chords: [[0, 'C'], [8, 'G'], [12, 'C'], [24, 'G'], [28, 'C']] },
+    { id: 'days', title: 'Days of the Week', group: 'Learning songs', icon: 'note', theme: 'meadow', bpm: 108, bar: 4, transpose: 12,
+      verses: [days, days], chords: [[0, 'C'], [4, 'F'], [6, 'C'], [8, 'F'], [10, 'C'], [12, 'G'], [14, 'C'], [16, 'C'], [20, 'F'], [22, 'C'], [24, 'G'], [26, 'C'], [28, 'G'], [30, 'C']] },
     { id: 'london', title: 'London Bridge', group: 'Fun songs', icon: 'balloon', theme: 'party', bpm: 112, bar: 4, transpose: 12,
       verses: [london('Lon-', 'don', 'Bridge', 'is'), london2], chords: [[0, 'C'], [8, 'G'], [12, 'C'], [24, 'G'], [28, 'C']] }
   ];

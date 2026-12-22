@@ -351,6 +351,34 @@ button.stars{cursor:pointer}
 .skills div{background:#f6f8fc;border-radius:14px;padding:10px 12px;font-size:15px}
 .skills h4{margin:0 0 4px;font-size:16px}
 
+@font-face{font-family:'Andika';src:url(fonts/andika-400.woff2) format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:'Andika';src:url(fonts/andika-700.woff2) format('woff2');font-weight:700;font-display:swap}
+.rd{font-family:'Andika',Fredoka,sans-serif}
+/* Maths / Phonics switch */
+.tabs{display:grid;grid-template-columns:1fr 1fr;background:#fff;border-radius:20px;padding:5px;gap:5px;margin-bottom:14px;box-shadow:0 4px 0 #c8d8ed;flex:none}
+.tabs button{border-radius:16px;padding:12px 8px;font-size:21px;font-weight:700;color:var(--ink2)}
+.tabs button[aria-selected=true]{background:var(--brand);color:#fff;box-shadow:0 3px 0 var(--brand-d)}
+.ti-rd{font:700 30px Andika,sans-serif;fill:#fff}
+/* Phonics pieces */
+.ans.letter,.ans.word{font-family:'Andika',Fredoka,sans-serif;font-weight:700;color:var(--ink);font-size:clamp(40px,11vw,62px);line-height:1}
+.ans.word{font-size:clamp(28px,8vw,46px)}
+.ans .pic{width:min(100%,90px);height:auto}
+.bigletter{font:700 min(40vw,190px)/1 Andika,sans-serif;background:#fff;border-radius:30px;padding:6px 44px 18px;box-shadow:0 6px 0 #d5e2f3;color:var(--navy)}
+.vpic .pic{width:min(50vw,38vh,220px);height:auto}
+.blend{display:flex;flex-direction:column;align-items:center;gap:18px}
+.tiles{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.tl{background:#fff;border-radius:20px;box-shadow:0 5px 0 #d5e2f3;padding:6px 14px 14px;display:flex;flex-direction:column;align-items:center;min-width:min(17vw,86px);transition:transform .15s,background .2s}
+.tl span{font:700 min(15vw,76px)/1.1 Andika,sans-serif;color:var(--navy)}
+.tl i{display:block;margin-top:6px;background:var(--pink);border-radius:999px;width:16px;height:16px}
+.tl.dg i{width:70%;height:8px}
+.tl.on{background:#ffe9f3;transform:translateY(-6px)}
+.tl:active{transform:scale(.94)}
+.blendgo{display:flex;align-items:center;gap:8px;background:var(--brand);color:#fff;border-radius:999px;padding:12px 26px 12px 18px;font-size:22px;font-weight:700;box-shadow:0 5px 0 var(--brand-d)}
+.blendgo .ic{width:28px;height:28px}
+.blend.all .tl{background:#c9f5d9}
+.tr-line{stroke:#cfd9ea;stroke-width:1.5}
+.tr-line.dash{stroke-dasharray:4 5}
+
 /* Phones held sideways: question beside answers */
 @media (orientation:landscape) and (max-height:560px){
   #play{display:none;grid-template-columns:1.25fr 1fr;grid-template-rows:auto auto 1fr;column-gap:14px;row-gap:8px}

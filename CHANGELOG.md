@@ -8,6 +8,16 @@ Version numbers follow **MAJOR.MINOR.PATCH**:
 
 The version is shown at the bottom of the start screen and of the grown-ups area.
 
+## 2.3.0 (21 December 2026)
+- New **Phonics** section: a Maths / Phonics switch on the main menu.
+- **Letter recognition**: find letters by name, match capital to small letters, look-alike letters (b d p q) at level 3, and trace lowercase letters on writing lines.
+- **Phonics**: hear a letter sound and tap the letter; "what sound does this start with?"; two- and three-letter sounds (sh, ch, ee, igh, oa, ar…) at level 3.
+- **Blending**: sound buttons (dots for single letters, bars for sounds like sh and oa). Tap each sound, then Blend, and pick the picture. Level 1 hears 2-letter words, level 2 reads 3-letter words, level 3 reads 4-letter words.
+- British voice for all of Phonics, including the praise, with the 42 letter sounds approved by ear.
+- Andika font for reading (single-storey a and g, as taught in school), and 30 new word pictures.
+- Fix: the device-voice fallback and clip preloading now find the clip list.
+- The whole app teaches in the school order (s a t p i n first), and choices never include two letters that make the same sound.
+
 ## 2.2.0 (21 December 2026)
 - New **UK money** game (pence and pounds) and **Ghana money** game (pesewas and cedis), kept separate. Find the coin or note, count money, which is worth more, totals, and giving change at level 3. Grown-ups can hide either game.
 - New **Write numbers** game: the owl demonstrates each number, then the child traces it with a finger (scribbles are not accepted).

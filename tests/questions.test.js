@@ -2,6 +2,8 @@
 const fs = require('fs'), path = require('path');
 const Q = require('../js/questions.js');
 const TRACE = require('../js/trace.js');
+const picSrc = fs.readFileSync(path.join(__dirname, '../js/pictures.js'), 'utf8');
+const PICS = new Set([...picSrc.matchAll(/^    (\w+): `/gm)].map(m => m[1]).concat([...picSrc.matchAll(/(\w+): '[ao]-/g)].map(m => m[1])));
 const src = fs.readFileSync(path.join(__dirname, '../js/clips.js'), 'utf8');
 const CLIPS = JSON.parse(src.slice(src.indexOf('{'), src.lastIndexOf('}') + 1));
 const audioDir = path.join(__dirname, '../audio');
@@ -12,14 +14,17 @@ for (const t of Q.TOPICS) {
   need.add('intro_' + t.id);
   for (let s = 1; s <= 3; s++) for (let k = 0; k < 3000; k++) {
     const q = Q.make(t.id, s);
-    [...q.say, ...Q.revealSay(q)].forEach(id => need.add(id));
-    if (t.id === 'tracing') { if (!TRACE.strokes(q.visual.n).strokes.every(st => st.pts.length > 10)) fail('trace strokes', q); continue; }
+    [...q.say, ...Q.revealSay(q)].forEach(id => need.add(id.id || id));
+    if (q.visual.type === 'blend') q.visual.segs.forEach(x => need.add('ps_' + x.s));
+    if (q.visual.type === 'picture' && !PICS.has(q.visual.word)) fail('missing picture ' + q.visual.word, q);
+    if (q.options.some(o => o.kind === 'pic' && !PICS.has(o.value))) fail('missing picture option', q);
+    if (t.id === 'ph_sounds' && q.options.length) { const snd = x => ({ c: 'k', ck: 'k', q: 'qu' }[x] || x); const sn = q.options.map(o => snd(o.value)); if (new Set(sn).size !== sn.length) fail('two choices make the same sound', q); }
+    if (t.id === 'tracing' || q.visual.type === 'trace') { { const st = TRACE.strokes(q.visual.n).strokes; if (!st.every(x => x.pts.length >= 1) || st.reduce((a, x) => a + x.pts.length, 0) < 15) fail('trace strokes', q); } continue; }
     const vals = q.options.map(o => o.value);
     if (!vals.includes(q.answer)) fail(`${t.id}/${s}: answer not in options`, q);
     if (new Set(vals).size !== vals.length) fail(`${t.id}/${s}: duplicate options`, q);
     if (q.options.some(o => o.kind === 'num' && (Number(o.value) < 0 || !Number.isFinite(Number(o.value))))) fail(`${t.id}/${s}: bad number option`, q);
     if (!q.prompt || q.prompt.includes('undefined') || q.prompt.includes('NaN')) fail(`${t.id}/${s}: bad prompt`, q);
-    [...q.say, ...Q.revealSay(q)].forEach(id => need.add(id));
     const V = q.visual;
     if (V.type === 'objects' && (V.n < 1 || V.n > 20)) fail('objects range', q);
     if (V.type === 'sub' && (V.b < 1 || V.b > V.a)) fail('sub range', q);

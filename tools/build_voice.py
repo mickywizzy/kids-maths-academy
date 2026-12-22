@@ -116,6 +116,53 @@ CLIPS.update({
     "rest_time": "Great work today! Time for a rest. See you later!",
 })
 
+# ---------------- Phonics (British voice) ----------------
+GB_VOICE, GB_LANG = "bf_emma", "en-gb"
+# Letter sounds, made from exact sound symbols. Style "A" (approved by the owner): held sounds are
+# stretched, sounds that can't be held are clipped with no added "uh".
+SOUNDS = {"s": "sːː", "a": "ˈa", "t": "t", "p": "p", "i": "ˈɪ", "n": "nːː", "m": "mːː", "d": "d", "g": "ɡ", "o": "ˈɒ",
+          "k": "k", "e": "ˈɛ", "u": "ˈʌ", "r": "ɹːː", "h": "h", "b": "b", "f": "fːː", "l": "lːː", "j": "dʒ", "v": "vːː",
+          "w": "w", "x": "ks", "y": "j", "z": "zːː", "qu": "kw", "ch": "tʃ", "sh": "ʃːː", "th": "θːː", "ng": "ŋːː",
+          "ai": "ˈeɪ", "ee": "ˈiː", "igh": "ˈaɪ", "oa": "ˈəʊ", "oo": "ˈuː", "oo2": "ˈʊ", "ar": "ˈɑː", "or": "ˈɔː",
+          "ur": "ˈɜː", "ow": "ˈaʊ", "oi": "ˈɔɪ"}
+LETTER_NAMES = {"a": "ˈeɪ", "b": "bˈiː", "c": "sˈiː", "d": "dˈiː", "e": "ˈiː", "f": "ˈɛf", "g": "dʒˈiː", "h": "ˈeɪtʃ",
+                "i": "ˈaɪ", "j": "dʒˈeɪ", "k": "kˈeɪ", "l": "ˈɛl", "m": "ˈɛm", "n": "ˈɛn", "o": "ˈəʊ", "p": "pˈiː",
+                "q": "kjˈuː", "r": "ˈɑː", "s": "ˈɛs", "t": "tˈiː", "u": "jˈuː", "v": "vˈiː", "w": "dˈʌbəljuː", "x": "ˈɛks",
+                "y": "wˈaɪ", "z": "zˈɛd"}
+GB_PHON = {f"ps_{k}": v for k, v in SOUNDS.items()}
+GB_PHON.update({f"pl_{k}": v for k, v in LETTER_NAMES.items()})
+PH_WORDS = ["at", "in", "it", "is", "on", "up", "an", "am",
+            "cat", "dog", "sun", "pig", "hat", "bus", "bed", "cup", "pen", "hen", "box", "fox", "bag", "van", "web", "mug",
+            "frog", "drum", "flag", "crab", "tent", "hand", "ship", "fish", "duck", "sock", "bell", "nest", "star", "moon", "book", "goat",
+            "apple", "orange", "egg", "umbrella", "ball", "chick", "cake", "tree", "cow", "lion", "rabbit", "kite", "zip", "yam", "jam", "web"]
+GB_TEXT = {f"pw_{w}": w + "." for w in PH_WORDS}
+GB_TEXT.update({
+    "intro_ph_letters": "Let's learn our letters!",
+    "intro_ph_sounds": "Let's learn letter sounds!",
+    "intro_ph_blend": "Let's blend sounds to make words!",
+    "p_find_letter": "Can you find the letter",
+    "p_match_big": "Find the small letter that matches the big letter.",
+    "p_which_letter": "Which letter makes this sound?",
+    "p_starts": "What sound does this start with?",
+    "p_listen_blend": "Listen to the sounds. Which word is it?",
+    "p_blend": "Tap the sound buttons, then blend them. Which picture is it?",
+    "p_watch_letter": "Watch me write the letter",
+    "p_lets_blend": "Let's blend it together.",
+    "p_choose": "Choose a phonics game!",
+    "gb_choose_game": "Choose a game to play!",
+})
+# British versions of the shared words, so a phonics game uses one voice throughout
+for cid in ["praise1", "praise2", "praise3", "praise4", "praise5", "praise6", "praise7", "praise8", "streak3", "streak5",
+            "try1", "try2", "try3", "reveal", "reveal_this", "round_done", "you_got", "stars_word", "star_word",
+            "your_turn", "new_sticker", "song_break"] + [f"n{i}" for i in range(11)]:
+    GB_TEXT["gb_" + cid] = CLIPS[cid]
+CLIPS.update(GB_TEXT)
+CLIPS.update({k: "/" + v + "/" for k, v in GB_PHON.items()})   # text shown for the device-voice fallback
+for k in SOUNDS:
+    CLIPS[f"ps_{k}"] = {"oo2": "oo (book)"}.get(k, k)
+for k in LETTER_NAMES:
+    CLIPS[f"pl_{k}"] = k
+
 def trim(a, sr, thr=0.012, pad=0.04):
     idx = np.where(np.abs(a) > thr)[0]
     if len(idx) == 0: return a
@@ -124,6 +171,12 @@ def trim(a, sr, thr=0.012, pad=0.04):
     a[:f] *= np.linspace(0, 1, f); a[-f:] *= np.linspace(1, 0, f)
     return a
 
+def write_mp3(a, sr, path):
+    with tempfile.NamedTemporaryFile(suffix=".wav") as t:
+        sf.write(t.name, a, sr)
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", t.name, "-ac", "1", "-ar", "24000",
+                        "-codec:a", "libmp3lame", "-b:a", "48k", path], check=True)
+
 def main(model, voices):
     k = Kokoro(model, voices)
     out = os.path.join(ROOT, "audio"); os.makedirs(out, exist_ok=True)
@@ -131,14 +184,19 @@ def main(model, voices):
     for cid, text in CLIPS.items():
         if not redo and os.path.exists(os.path.join(out, cid + ".mp3")):
             continue
-        a, sr = k.create(text, voice=VOICE, speed=SPEED, lang=LANG)
+        if cid in GB_PHON:     # letter sounds and names: exact sound symbols, peak-normalised like the approved samples
+            a, sr = k.create(GB_PHON[cid], voice=GB_VOICE, speed=0.85, lang=GB_LANG, is_phonemes=True)
+            a = trim(a, sr, thr=0.01)
+            a = np.clip(a * (0.5 / max(1e-6, float(np.abs(a).max()))), -0.97, 0.97)
+            write_mp3(a, sr, os.path.join(out, cid + ".mp3")); print(cid, round(len(a) / sr, 2)); continue
+        if cid in GB_TEXT:
+            a, sr = k.create(text, voice=GB_VOICE, speed=SPEED, lang=GB_LANG)
+        else:
+            a, sr = k.create(text, voice=VOICE, speed=SPEED, lang=LANG)
         a = trim(a, sr)
         rms = np.sqrt(np.mean(a[np.abs(a) > 0.02] ** 2)) if np.any(np.abs(a) > 0.02) else 0.1
         a = np.clip(a * (0.16 / rms), -0.97, 0.97)      # even loudness across clips
-        with tempfile.NamedTemporaryFile(suffix=".wav") as t:
-            sf.write(t.name, a, sr)
-            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", t.name, "-ac", "1", "-ar", "24000",
-                            "-codec:a", "libmp3lame", "-b:a", "48k", os.path.join(out, cid + ".mp3")], check=True)
+        write_mp3(a, sr, os.path.join(out, cid + ".mp3"))
         print(cid, round(len(a) / sr, 2))
     with open(os.path.join(ROOT, "js", "clips.js"), "w") as f:
         f.write("/* Generated by tools/build_voice.py - voice clip id -> spoken text */\n")

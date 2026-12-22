@@ -245,6 +245,74 @@
   T.money_uk = s => moneyQ('uk', s);
   T.money_gh = s => moneyQ('gh', s);
 
+
+  /* ---------- Phonics (British voice clips: pl_ letter names, ps_ letter sounds, pw_ words, p_ prompts) ---------- */
+  const ORDER = 's a t p i n m d g o c k e u r h b f l j v w x y z q'.split(' ');   // school teaching order
+  const SOUND_OF = { c: 'k', ck: 'k', ll: 'l', ss: 's', ff: 'f', q: 'qu' };
+  const LOOKALIKE = [['b', 'd', 'p', 'q'], ['m', 'n', 'u', 'h'], ['i', 'l', 'j', 't'], ['v', 'w', 'y', 'x'], ['c', 'o', 'e', 'a'], ['f', 't', 'k', 'l']];
+  const DIGRAPHS = ['ch', 'sh', 'th', 'ng', 'qu', 'ai', 'ee', 'igh', 'oa', 'oo', 'ar', 'or', 'ur', 'ow', 'oi'];
+  // Words split into their sounds: graphemes joined by "-", "=" overrides the sound (is = i-s=z)
+  const BLEND = [
+    ['a-t', 'i-n', 'i-t', 'i-s=z', 'o-n', 'u-p', 'a-n', 'a-m'],
+    ['c-a-t', 'd-o-g', 's-u-n', 'p-i-g', 'h-a-t', 'b-u-s', 'b-e-d', 'c-u-p', 'p-e-n', 'h-e-n', 'b-o-x', 'f-o-x', 'b-a-g', 'v-a-n', 'w-e-b', 'm-u-g'],
+    ['f-r-o-g', 'd-r-u-m', 'f-l-a-g', 'c-r-a-b', 't-e-n-t', 'h-a-n-d', 'sh-i-p', 'f-i-sh', 'd-u-ck', 's-o-ck', 'b-e-ll', 'n-e-s-t', 's-t-ar', 'm-oo-n', 'b-oo=oo2-k', 'g-oa-t']];
+  const segs = w => w.split('-').map(p => { const [g, o] = p.split('='); return { g, s: o || SOUND_OF[g] || g }; });
+  const wordOf = w => segs(w).map(x => x.g).join('');
+  const STARTS = ['sun', 'pig', 'hat', 'bus', 'bed', 'cup', 'pen', 'hen', 'box', 'fox', 'bag', 'van', 'web', 'mug', 'dog', 'cat', 'tent', 'nest',
+    'moon', 'goat', 'kite', 'lion', 'rabbit', 'apple', 'orange', 'egg', 'umbrella'];
+  const letterOpt = g => ({ kind: 'letter', value: g, label: g });
+  // distractors that each make a different sound, and not the answer's sound (c and k never appear together)
+  function soundOpts(answer, pool, n) {
+    const snd = x => SOUND_OF[x] || x, seen = new Set([snd(answer)]), out = [answer];
+    for (const x of shuffle(pool)) { if (out.length >= n) break; if (!seen.has(snd(x))) { seen.add(snd(x)); out.push(x); } }
+    return shuffle(out).map(letterOpt);
+  }
+
+  T.ph_letters = s => {
+    const pool = s === 1 ? ORDER.slice(0, 12) : ORDER;
+    if (Math.random() < (s === 1 ? 0.2 : 0.25)) {              // trace a letter
+      const L = pick(pool);
+      return { prompt: `Let's write the letter ${L}.`, say: ['p_watch_letter', 'pl_' + L], visual: { type: 'trace', n: L, font: 'letter' }, options: [], answer: null, reveal: 'none' };
+    }
+    const L = pick(pool);
+    let others;
+    if (s === 3) { const grp = LOOKALIKE.find(g => g.includes(L)); others = shuffle((grp || pool).filter(x => x !== L)); }
+    else others = shuffle(pool.filter(x => x !== L));
+    others = others.slice(0, nOpts(s) - 1);
+    if (others.length < nOpts(s) - 1) others = others.concat(shuffle(pool.filter(x => x !== L && !others.includes(x))).slice(0, nOpts(s) - 1 - others.length));
+    const opts = shuffle([L, ...others]).map(letterOpt);
+    if (s >= 2 && Math.random() < 0.35)
+      return { prompt: 'Find the small letter that matches the big letter.', say: ['p_match_big'], visual: { type: 'letter', text: L.toUpperCase() }, options: opts, answer: L, reveal: 'letter' };
+    return { prompt: `Can you find the letter ${L}?`, say: ['p_find_letter', 'pl_' + L], visual: { type: 'listen' }, options: opts, answer: L, reveal: 'letter' };
+  };
+
+  T.ph_sounds = s => {
+    if (s === 3 && Math.random() < 0.7) {                       // two- and three-letter sounds
+      const g = pick(DIGRAPHS);
+      const opts = shuffle([g, ...shuffle(DIGRAPHS.filter(x => x !== g)).slice(0, 3)]).map(letterOpt);
+      return { prompt: 'Which letters make this sound?', say: ['p_which_letter', { id: 'ps_' + g, gap: 0.3 }], visual: { type: 'listen' }, options: opts, answer: g, reveal: 'sound', sound: g };
+    }
+    if (s >= 2 && Math.random() < 0.5) {                        // first sound of a picture word
+      const w = pick(STARTS), first = w[0];
+      const opts = soundOpts(first, ORDER.slice(0, 20), nOpts(s));
+      return { prompt: 'What sound does this start with?', say: ['p_starts', 'pw_' + w], visual: { type: 'picture', word: w }, options: opts, answer: first, reveal: 'sound', sound: SOUND_OF[first] || first };
+    }
+    const pool = s === 1 ? ORDER.slice(0, 8) : ORDER.slice(0, 20);
+    const L = pick(pool);
+    const opts = soundOpts(L, pool, nOpts(s));
+    return { prompt: 'Which letter makes this sound?', say: ['p_which_letter', { id: 'ps_' + (SOUND_OF[L] || L), gap: 0.3 }], visual: { type: 'listen' }, options: opts, answer: L, reveal: 'sound', sound: SOUND_OF[L] || L };
+  };
+
+  T.ph_blend = s => {
+    const list = BLEND[s - 1], w = pick(list), sg = segs(w), word = wordOf(w);
+    const others = shuffle(list.filter(x => x !== w)).slice(0, 2).map(wordOf);
+    if (s === 1)                                                // hear the sounds, tap the written word
+      return { prompt: 'Listen to the sounds. Which word is it?', say: ['p_listen_blend', ...sg.map(x => ({ id: 'ps_' + x.s, gap: 0.45 }))], visual: { type: 'listen' },
+        options: shuffle([word, ...others]).map(x => ({ kind: 'word', value: x, label: x })), answer: word, reveal: 'word', word };
+    return { prompt: 'Tap the sound buttons, then blend them. Which picture is it?', say: ['p_blend'], visual: { type: 'blend', segs: sg, word },
+      options: shuffle([word, ...others]).map(x => ({ kind: 'pic', value: x, label: x })), answer: word, reveal: 'blend', word };
+  };
+
   /* ---------- Writing numbers (tracing) ---------- */
   T.tracing = s => {
     const n = s === 1 ? between(1, 5) : s === 2 ? between(0, 9) : between(10, 20);
@@ -262,7 +330,10 @@
     { id: 'compare', name: 'More or fewer', colour: '#f0a400' },
     { id: 'tracing', name: 'Write numbers', colour: '#e8434a' },
     { id: 'money_uk', name: 'UK money', colour: '#2b7bd6', money: true },
-    { id: 'money_gh', name: 'Ghana money', colour: '#1e9e5a', money: true }
+    { id: 'money_gh', name: 'Ghana money', colour: '#1e9e5a', money: true },
+    { id: 'ph_letters', name: 'Letter recognition', colour: '#ff5a5f', area: 'phonics' },
+    { id: 'ph_sounds', name: 'Phonics', colour: '#2fa8ff', area: 'phonics' },
+    { id: 'ph_blend', name: 'Blending', colour: '#3cc47c', area: 'phonics' }
   ];
   const DAILY = ['counting', 'numbers', 'addition', 'subtraction', 'bonds', 'shapes', 'patterns', 'compare'];
 
@@ -282,9 +353,12 @@
     if (q.reveal === 'amount') return ['reveal', ...CUR[q.topic === 'money_uk' ? 'uk' : 'gh'].sayAmt(Number(q.answer))];
     if (q.reveal === 'item') return ['reveal_this', itemClip(q.topic === 'money_uk' ? 'uk' : 'gh', Number(q.answer))];
     if (q.reveal === 'none') return [];
+    if (q.reveal === 'letter') return ['reveal_this', 'pl_' + q.answer];
+    if (q.reveal === 'sound') return ['reveal_this', 'ps_' + q.sound];
+    if (q.reveal === 'word' || q.reveal === 'blend') return ['reveal_this', 'pw_' + q.word];
     return ['reveal_this'];
   }
 
-  const api = { make, revealSay, TOPICS, DAILY, CUR, OBJECTS, COLOURS, WORD, shuffle, pick, rand };
+  const api = { make, revealSay, TOPICS, DAILY, CUR, BLEND, segs, wordOf, STARTS, OBJECTS, COLOURS, WORD, shuffle, pick, rand };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Q = api;
 })(typeof window !== 'undefined' ? window : globalThis);

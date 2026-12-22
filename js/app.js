@@ -85,7 +85,8 @@
   /* Splash: first tap unlocks audio */
   $('startBtn').addEventListener('click', () => {
     Voice.unlock(); Voice.sfx('pop');
-    Voice.preload(['hello', 'new_player', 'choose_game', ...PRAISE, ...TRY, 'reveal', ...Object.keys(window.CLIPS || {})]);
+    // preload a small core set; everything else loads on demand from the offline store (decoding all clips would use too much memory)
+    Voice.preload(['hello', 'new_player', 'choose_game', ...PRAISE, ...TRY, 'reveal', 'reveal_this', ...Array.from({ length: 11 }, (_, i) => 'n' + i)]);
     show(timeUp() ? 'rest' : data.players.length ? 'players' : 'newplayer');
   });
 
@@ -141,18 +142,34 @@
     const who = $('menuWho'); who.innerHTML = Art.avatar(player.avatar); const s = el('span'); s.textContent = player.name; who.append(s);
     $('menuStars').innerHTML = starHTML(player.stars);
     const grid = $('topicGrid'); grid.replaceChildren();
-    const left = STICKERS.length - stickersOwned(player);
+    const tab = menuTab;
+    $('tabMaths').setAttribute('aria-selected', String(tab === 'maths')); $('tabPhonics').setAttribute('aria-selected', String(tab === 'phonics'));
+    $('dailyBtn').hidden = tab !== 'maths';
+    $('menuBubble').textContent = tab === 'maths' ? 'Choose a game to play!' : 'Choose a phonics game!';
     $('stickerCount').textContent = stickersOwned(player) + ' of ' + STICKERS.length;
     Q.TOPICS.forEach(t => {
+      if ((t.area || 'maths') !== tab) return;
       if ((t.id === 'money_uk' && !data.settings.uk) || (t.id === 'money_gh' && !data.settings.gh)) return;
       const stage = rec(player, t.id).stage;
-      const b = el('button', 'tile', Art.topicIcon(t.id) + `<span>${t.name}</span><span class="lvl" aria-label="Level ${stage} of 3">${[1, 2, 3].map(i => Art.icon('star', 'ic' + (i <= stage ? ' on' : ''))).join('')}</span>`);
+      const b = el('button', 'tile', (t.area === 'phonics' ? phIcon(t.id) : Art.topicIcon(t.id)) + `<span>${t.name}</span><span class="lvl" aria-label="Level ${stage} of 3">${[1, 2, 3].map(i => Art.icon('star', 'ic' + (i <= stage ? ' on' : ''))).join('')}</span>`);
       b.style.setProperty('--tc', t.colour); b.style.setProperty('--tc-d', shade(t.colour));
       b.onclick = () => { Voice.sfx('tap'); startRound(t.id); };
       grid.append(b);
     });
-    Voice.say(['choose_game']);
+    Voice.state.gb = tab === 'phonics';
+    Voice.say([tab === 'maths' ? 'choose_game' : 'p_choose']);
   };
+  let menuTab = 'maths';
+  document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => { if (menuTab === b.dataset.tab) return; menuTab = b.dataset.tab; Voice.sfx('tap'); enter.menu(); }));
+  function phIcon(id) {
+    const tile = (x, ch, c) => `<rect x="${x}" y="30" width="28" height="36" rx="7" fill="${c}"/><text x="${x + 14}" y="58" text-anchor="middle" class="ti-rd">${ch}</text>`;
+    const T = {
+      ph_letters: tile(4, 'a', '#ff5a5f') + tile(36, 'b', '#2fa8ff') + tile(68, 'c', '#3cc47c'),
+      ph_sounds: `<circle cx="34" cy="50" r="26" fill="#6c5ce7"/><path d="M22 44h7l9-7v26l-9-7h-7z" fill="#fff"/><path d="M42 42a10 10 0 0 1 0 16" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/>` + tile(64, 's', '#2fa8ff'),
+      ph_blend: tile(4, 'c', '#3cc47c') + tile(36, 'a', '#3cc47c') + tile(68, 't', '#3cc47c') + [18, 50, 82].map(x => `<circle cx="${x}" cy="76" r="4" fill="#ff6fb5"/>`).join('') + '<path d="M14 88h70l-6-5m6 5-6 5" stroke="#6c5ce7" stroke-width="3.5" fill="none" stroke-linecap="round"/>'
+    };
+    return `<svg class="ticon" viewBox="0 0 100 100" aria-hidden="true">${T[id]}</svg>`;
+  }
   $('dailyBtn').addEventListener('click', () => { Voice.sfx('tap'); startRound('daily'); });
   function shade(hex) { const n = parseInt(hex.slice(1), 16), f = v => Math.round(v * 0.78); return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`; }
 
@@ -166,6 +183,7 @@
       order: daily ? [...Q.shuffle(ids), ...Q.shuffle(ids)].slice(0, 10) : null };
     $('playStars').innerHTML = starHTML(player.stars);
     show('play');
+    Voice.state.gb = (Q.TOPICS.find(t => t.id === topic) || {}).area === 'phonics';
     nextQuestion('intro_' + topic);
   }
 
@@ -200,7 +218,7 @@
       return;
     }
     const items = q.say.map(id => (id === 'take_away' && q.visual.type === 'sub') ? { id, onStart: markGone }
-      : (id === 'watch_me' && q.visual.type === 'trace') ? { id, onStart: () => traceDemo(my) } : id);
+      : ((id === 'watch_me' || id === 'p_watch_letter') && q.visual.type === 'trace') ? { id, onStart: () => traceDemo(my) } : id);
     if (intro) items.unshift({ id: intro, gap: 0.35 });
     if (!manual && q.topic === 'counting' && round.i === 0 && q.stage < 3) items.push('tap_to_count');
     $('speakBtn').classList.add('talking');
@@ -306,6 +324,20 @@
         <div class="shop-pay"><small>You pay</small>${Art.money(V.cur, V.paid)}</div></div>`);
     } else if (V.type === 'trace') {
       renderTrace(v, V);
+    } else if (V.type === 'letter') {
+      v.append(el('div', 'bigletter', V.text));
+    } else if (V.type === 'picture') {
+      const b = el('button', 'vpic', Art.pic(V.word)); b.setAttribute('aria-label', 'Hear the word again'); b.onclick = () => Voice.say(['pw_' + V.word]); v.append(b);
+    } else if (V.type === 'blend') {
+      const wrap = el('div', 'blend'), tiles = el('div', 'tiles');
+      V.segs.forEach((sg, i) => {
+        const t = el('button', 'tl' + (sg.g.length > 1 ? ' dg' : '')); t.setAttribute('aria-label', 'Sound ' + sg.g);
+        t.append(el('span', null, sg.g), el('i'));
+        t.onclick = () => { glowTile(i); Voice.say(['ps_' + sg.s]); };
+        tiles.append(t);
+      });
+      const go = el('button', 'blendgo', Art.icon('next') + 'Blend'); go.onclick = () => blendIt(false);
+      wrap.append(tiles, go); v.append(wrap);
     } else if (V.type === 'compare') {
       const c = el('div', 'compare'); const groups = [];
       [['L', V.left], ['R', V.right]].forEach(([side, n]) => {
@@ -343,6 +375,8 @@
       else if (o.kind === 'shape') b.innerHTML = Art.shape(o.shape, o.colour, o.rot);
       else if (o.kind === 'item') b.innerHTML = Art.obj(o.obj, o.colour);
       else if (o.kind === 'money') b.innerHTML = Art.money(o.cur, o.v);
+      else if (o.kind === 'letter' || o.kind === 'word') { b.textContent = o.label; b.classList.add(o.kind); }
+      else if (o.kind === 'pic') b.innerHTML = Art.pic(o.value);
       else if (o.kind === 'amount') { b.textContent = o.label; b.classList.add('amt', 'k' + (i % 4)); }
       else if (o.kind === 'same') { b.classList.add('same'); b.innerHTML = '= Same'; }
       b.setAttribute('aria-label', o.label || o.value);
@@ -410,6 +444,7 @@
     targets().forEach(t => { t.disabled = true; });
     if (right) right.classList.add('reveal');
     let items = Q.revealSay(q);
+    if (q.reveal === 'blend') items = blendItems(true);
     if (q.reveal === 'count') {
       const objs = [...$('visual').querySelectorAll('.cnt:not(.gone)')];
       objs.forEach(b => { b.querySelector('.badge')?.remove(); delete b.dataset.n; });
@@ -649,13 +684,28 @@
     Voice.say(['stickers']);
   };
 
+
+  /* ---------- Blending: sound buttons ---------- */
+  function glowTile(i) {
+    const t = $('visual').querySelectorAll('.tl')[i]; if (!t) return;
+    t.classList.remove('on'); void t.offsetWidth; t.classList.add('on'); setTimeout(() => t.classList.remove('on'), 650);
+  }
+  function blendItems(withIntro) {
+    const V = q.visual, wrap = $('visual').querySelector('.blend');
+    const items = V.segs.map((sg, i) => ({ id: 'ps_' + sg.s, gap: 0.22, onStart: () => glowTile(i) }));
+    items.push({ id: 'pw_' + V.word, onStart: () => { wrap && wrap.classList.add('all'); setTimeout(() => wrap && wrap.classList.remove('all'), 1200); } });
+    return withIntro ? ['reveal_this', 'p_lets_blend', ...items] : items;
+  }
+  function blendIt() { if (q && q.visual.type === 'blend') Voice.say(blendItems(false)); }
+
   /* ---------- Writing numbers (tracing) ---------- */
   let tr = null;
   function renderTrace(v, V) {
     const T = TRACE.strokes(V.n);
     const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', `-14 -6 ${T.width + 28} 152`); svg.setAttribute('class', 'trace');
-    svg.setAttribute('aria-label', 'Trace the number ' + V.n);
+    svg.setAttribute('aria-label', 'Trace ' + V.n);
     let h = '';
+    if (/[a-z]/.test(String(V.n))) h += `<line class="tr-line" x1="-10" y1="110" x2="${T.width + 10}" y2="110"/><line class="tr-line dash" x1="-10" y1="62" x2="${T.width + 10}" y2="62"/>`;
     T.strokes.forEach(st => { h += `<path class="tr-guide" transform="translate(${st.dx} 0)" d="${st.d}"/>`; });
     T.strokes.forEach(st => { h += `<path class="tr-dash" transform="translate(${st.dx} 0)" d="${st.d}"/>`; });
     T.strokes.forEach((st, i) => {

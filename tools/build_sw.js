@@ -1,8 +1,8 @@
 // Writes sw.js with the full list of files to keep offline. Run after changing any file: node tools/build_sw.js
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const root = path.join(__dirname, '..');
-const list = ['./', 'index.html', 'styles.css', 'manifest.webmanifest', 'fonts/fredoka.woff2',
-  ...['version', 'clips', 'art', 'voice', 'questions', 'songs', 'trace', 'app'].map(f => `js/${f}.js`),
+const list = ['./', 'index.html', 'styles.css', 'manifest.webmanifest', 'fonts/fredoka.woff2', 'fonts/andika-400.woff2', 'fonts/andika-700.woff2',
+  ...['version', 'clips', 'art', 'pictures', 'voice', 'questions', 'songs', 'trace', 'app'].map(f => `js/${f}.js`),
   ...['icon.svg', 'icon-192.png', 'icon-512.png', 'maskable-512.png', 'apple-touch-icon.png'].map(f => 'icons/' + f),
   ...fs.readdirSync(path.join(root, 'audio')).filter(f => f.endsWith('.mp3')).sort().map(f => 'audio/' + f)];
 const h = crypto.createHash('sha1');

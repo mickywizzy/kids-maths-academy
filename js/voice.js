@@ -4,7 +4,7 @@ const Voice = (() => {
   let ctx = null, voiceGain = null, sfxGain = null, token = 0;
   let sources = [], timers = [], waiting = [], useClips = true, failures = 0;
   const buffers = new Map(), pending = new Map();
-  const state = { voice: true, sfx: true };
+  const state = { voice: true, sfx: true, gb: false };   // gb: use the British versions of shared clips (phonics)
 
   function ensure() {
     if (!ctx) {
@@ -50,7 +50,7 @@ const Voice = (() => {
   async function say(list, opts = {}) {
     stop();
     const my = token;
-    const items = list.filter(Boolean).map(x => (typeof x === 'string' ? { id: x } : x));
+    const items = list.filter(Boolean).map(x => (typeof x === 'string' ? { id: x } : { ...x })).map(it => { if (state.gb && typeof CLIPS !== 'undefined' && CLIPS['gb_' + it.id]) it.id = 'gb_' + it.id; return it; });
     if (!state.voice || !items.length) {          // voice off: still run the visual cues
       return new Promise(res => {
         waiting.push(res);
@@ -103,7 +103,7 @@ const Voice = (() => {
         if (i >= items.length) { waiting = waiting.filter(r => r !== res); return res(true); }
         const it = items[i++];
         if (it.onStart) it.onStart();
-        const u = new SpeechSynthesisUtterance((window.CLIPS && CLIPS[it.id]) || '');
+        const u = new SpeechSynthesisUtterance((typeof CLIPS !== 'undefined' && CLIPS[it.id]) || '');
         if (bestVoice) u.voice = bestVoice;
         u.lang = bestVoice ? bestVoice.lang : 'en-GB'; u.rate = 0.82; u.pitch = 1.08;
         u.onend = u.onerror = () => timers.push(setTimeout(next, 120));

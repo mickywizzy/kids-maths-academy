@@ -501,6 +501,35 @@ button.stars{cursor:pointer}
 .cert .trophy-s svg{width:110px;height:110px}
 @media print{body{background:#fff}#scene,.noprint,#toast,#confetti{display:none!important}.screen{position:static;display:none}#dcert{display:block!important}.cert{box-shadow:none}}
 
+/* ---------- Car brands ---------- */
+.tabs:has(#tabCars){grid-template-columns:repeat(4,1fr)}
+.tabs:has(#tabCars) button{font-size:clamp(15px,4.4vw,21px);padding:12px 2px}
+.carpic{width:100%;height:auto;display:block}
+.flag{display:block;border-radius:4px;box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.cprog .ach{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin-top:10px}
+.cprog .ach div{display:flex;flex-direction:column;align-items:center;font-size:11px;font-weight:600;text-align:center;color:var(--ink2);line-height:1.1}
+.cprog .ach svg{width:min(11vw,48px);height:min(11vw,48px)}
+.cprog .ach .off svg{filter:grayscale(1);opacity:.35}
+.ctry{display:flex;align-items:center;gap:10px;margin:14px 4px 8px}
+.ctry .flag{width:44px}
+.ctry h3{margin:0;font-size:21px}
+.cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:10px}
+.cbtn{background:#fff;border-radius:18px;box-shadow:0 4px 0 #c8d8ed;padding:6px 6px 8px;display:flex;flex-direction:column;align-items:center;gap:2px;font-weight:700;font-size:16px;position:relative}
+.cbtn:active{transform:translateY(3px);box-shadow:0 1px 0 #c8d8ed}
+.cbtn .known{position:absolute;top:6px;right:8px;color:var(--yellow);width:20px;height:20px}
+.carcard{width:min(100%,480px);text-align:center;position:relative;padding-top:26px}
+.cc-pic{background:linear-gradient(#e8f4ff,#fff 70%);border-radius:20px;padding:10px 6px 0;margin-top:8px}
+.cc-name{font:700 clamp(32px,9vw,48px)/1.1 Fredoka,sans-serif;color:var(--navy);margin:10px 0 2px}
+.cc-from{display:flex;align-items:center;justify-content:center;gap:8px;font-size:18px;font-weight:600;margin:4px 0;color:var(--ink2)}
+.cc-from .flag{width:42px}
+.cc-say{font-size:18px;margin:4px 0 8px}.cc-say b{color:var(--brand);letter-spacing:.5px}
+.vcar{width:min(92%,460px)}
+.ans.cword{font-size:clamp(18px,5vw,28px);font-weight:700;color:var(--ink)}
+.ans .carpic{width:100%}
+.ans.flagopt{display:flex;flex-direction:column;gap:4px;font-size:clamp(13px,3.6vw,18px);font-weight:700}
+.ans.flagopt .flag{width:min(22vw,92px)}
+.answers:has(.cword){grid-template-columns:repeat(2,1fr)!important}
+
 /* Phones held sideways: question beside answers */
 @media (orientation:landscape) and (max-height:560px){
   #play{display:none;grid-template-columns:1.25fr 1fr;grid-template-rows:auto auto 1fr;column-gap:14px;row-gap:8px}

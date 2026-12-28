@@ -223,6 +223,41 @@ CLIPS.update(DAY_TEXT)
 CLIPS.update(DAY_SLOW)
 CLIPS["sing_days"] = "Let's sing the days of the week!"
 
+# ---------------- Car brands (British voice, authentic brand pronunciations) ----------------
+# Each brand is spoken from exact sound symbols, so the voice engine cannot guess wrongly.
+CAR_PHON = {"bmw": "bˌiː ˌɛm dˈʌbəljuː", "mercedes": "məsˈeɪdiːz bˈɛnz", "audi": "ˈaʊdi", "volkswagen": "vˈɒlkswɑːɡən", "porsche": "pˈɔːʃə",
+    "toyota": "tɔɪˈəʊtə", "honda": "hˈɒndə", "nissan": "nˈɪsən", "mazda": "mˈazdə", "mitsubishi": "mˌɪtsuːbˈɪʃi", "suzuki": "suːzˈuːki", "lexus": "lˈɛksəs",
+    "ford": "fˈɔːd", "chevrolet": "ʃˈɛvɹəleɪ", "tesla": "tˈɛslə", "jeep": "dʒˈiːp", "cadillac": "kˈadɪlak", "dodge": "dˈɒdʒ",
+    "bentley": "bˈɛntli", "rollsroyce": "ɹˈəʊlz ɹˈɔɪs", "jaguar": "dʒˈaɡjuə", "landrover": "lˈand ɹˈəʊvə", "astonmartin": "ˈastən mˈɑːtɪn", "mini": "mˈɪni",
+    "ferrari": "fəɹˈɑːɹi", "lamborghini": "lˌambəɡˈiːni", "maserati": "mˌazəɹˈɑːti", "fiat": "fˈiːat", "alfaromeo": "ˈalfə ɹəʊmˈeɪəʊ",
+    "peugeot": "pˈɜːʒəʊ", "renault": "ɹˈɛnəʊ", "citroen": "sˈɪtɹəʊən", "bugatti": "buːɡˈati",
+    "volvo": "vˈɒlvəʊ", "polestar": "pˈəʊlstɑː", "koenigsegg": "kˈɜːnɪɡsɛɡ",
+    "hyundai": "haɪˈʌndeɪ", "kia": "kˈiːə", "genesis": "dʒˈɛnəsɪs",
+    "byd": "bˌiː wˌaɪ dˈiː", "skoda": "ʃkˈɒdə", "seat": "sˈeɪat", "tata": "tˈɑːtɑː", "kantanka": "kantˈaŋkə"}
+CAR_CLIPS_PHON = {f"cb_{k}": v for k, v in CAR_PHON.items()}
+CAR_CLIPS_SLOW = {f"cb_{k}_slow": v for k, v in CAR_PHON.items()}
+CAR_TEXT = {f"cc_{k}": v for k, v in {"germany": "Germany.", "japan": "Japan.", "usa": "the United States.", "uk": "the United Kingdom.",
+    "italy": "Italy.", "france": "France.", "sweden": "Sweden.", "korea": "South Korea.", "china": "China.", "czech": "the Czech Republic.",
+    "spain": "Spain.", "india": "India.", "ghana": "Ghana."}.items()}
+CAR_TEXT.update({
+    "intro_cars": "Let's learn about cars from around the world!",
+    "c_choose": "Which cars shall we learn about?",
+    "c_comes_from": "comes from",
+    "c_guess_car": "Which car is this?",
+    "c_match": "Look at the badge. Which name matches it?",
+    "c_find": "Can you find the",
+    "c_car": "car.",
+    "c_country_q": "Where does this car come from?",
+    "c_listen_repeat": "Listen, then say it with me.",
+    "c_badge": "Hooray! You earned a car badge!",
+    "c_all": "Wow! You know every car brand!",
+    "c_flag_q": "Which flag is it?",
+})
+GB_TEXT.update(CAR_TEXT)
+CLIPS.update(CAR_TEXT)
+CLIPS.update({k: k[3:] for k in CAR_CLIPS_PHON})
+CLIPS.update({k: k[3:-5] for k in CAR_CLIPS_SLOW})
+
 def trim(a, sr, thr=0.012, pad=0.04):
     idx = np.where(np.abs(a) > thr)[0]
     if len(idx) == 0: return a
@@ -266,7 +301,7 @@ def main(model, voices):
     redo = "--all" in sys.argv
     only_gb = "--british" in sys.argv          # rebuild every British (Phonics and Days) clip
     for cid, text in CLIPS.items():
-        british = cid in GB_PHON or cid in GB_TEXT or cid in DAY_SLOW or cid in WORD_PHON
+        british = cid in GB_PHON or cid in GB_TEXT or cid in DAY_SLOW or cid in WORD_PHON or cid in CAR_CLIPS_PHON or cid in CAR_CLIPS_SLOW
         if only_gb and not british:
             continue
         if not redo and not only_gb and os.path.exists(os.path.join(out, cid + ".mp3")):
@@ -275,6 +310,10 @@ def main(model, voices):
             a, sr = k.create(GB_PHON[cid], voice=GB_VOICE, speed=0.85, lang=GB_LANG, is_phonemes=True)
             a = trim(a, sr, thr=0.01)
             finish_gb(a, sr, os.path.join(out, cid + ".mp3")); print(cid, round(len(a) / sr, 2)); continue
+        if cid in CAR_CLIPS_PHON or cid in CAR_CLIPS_SLOW:   # brand names from exact sounds; slow version for listen and repeat
+            slow = cid.endswith("_slow")
+            a, sr = k.create(CAR_CLIPS_SLOW[cid] if slow else CAR_CLIPS_PHON[cid], voice=GB_VOICE, speed=0.6 if slow else GB_SPEED_WORD, lang=GB_LANG, is_phonemes=True)
+            finish_gb(trim(a, sr), sr, os.path.join(out, cid + ".mp3")); print(cid, round(len(a) / sr, 2)); continue
         if cid in WORD_PHON:
             a, sr = k.create(WORD_PHON[cid], voice=GB_VOICE, speed=GB_SPEED_WORD, lang=GB_LANG, is_phonemes=True)
             finish_gb(trim(a, sr), sr, os.path.join(out, cid + ".mp3")); print(cid, "(stressed form)"); continue

@@ -143,11 +143,12 @@
     $('menuStars').innerHTML = starHTML(player.stars);
     const grid = $('topicGrid'); grid.replaceChildren();
     const tab = menuTab;
-    ['Maths', 'Phonics', 'Days'].forEach(n => $('tab' + n).setAttribute('aria-selected', String(tab === n.toLowerCase())));
+    ['Maths', 'Phonics', 'Days', 'Cars'].forEach(n => $('tab' + n).setAttribute('aria-selected', String(tab === n.toLowerCase())));
     $('dailyBtn').hidden = tab !== 'maths';
-    $('menuBubble').textContent = { maths: 'Choose a game to play!', phonics: 'Choose a phonics game!', days: "Let's learn the days of the week!" }[tab];
-    grid.hidden = tab === 'days'; $('daysPanel').hidden = tab !== 'days';
+    $('menuBubble').textContent = { maths: 'Choose a game to play!', phonics: 'Choose a phonics game!', days: "Let's learn the days of the week!", cars: "Let's learn about cars from around the world!" }[tab];
+    grid.hidden = tab === 'days' || tab === 'cars'; $('daysPanel').hidden = tab !== 'days'; $('carsPanel').hidden = tab !== 'cars';
     if (tab === 'days') renderDaysPanel();
+    if (tab === 'cars') renderCarsPanel();
     $('stickerCount').textContent = stickersOwned(player) + ' of ' + STICKERS.length;
     Q.TOPICS.forEach(t => {
       if ((t.area || 'maths') !== tab) return;
@@ -159,7 +160,7 @@
       grid.append(b);
     });
     Voice.state.gb = tab !== 'maths';
-    Voice.say([{ maths: 'choose_game', phonics: 'p_choose', days: 'd_choose' }[tab]]);
+    Voice.say([{ maths: 'choose_game', phonics: 'p_choose', days: 'd_choose', cars: 'c_choose' }[tab]]);
   };
   let menuTab = 'maths';
   document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => { if (menuTab === b.dataset.tab) return; menuTab = b.dataset.tab; Voice.sfx('tap'); enter.menu(); }));
@@ -179,7 +180,7 @@
   let player = null, round = null, q = null, tries = 0, locked = false, counted = 0, qToken = 0, autoTimer = null, layoutFn = null, lastKey = '', lastPraise = '';
 
   function startRound(topic) {
-    if (typeof topic === 'object') return startDays(topic);
+    if (typeof topic === 'object') return topic.cars ? startCars(topic) : startDays(topic);
     const daily = topic === 'daily';
     const ids = Q.DAILY;
     round = { topic, daily, total: daily ? 10 : 5, i: 0, score: 0, streak: 0, results: [],
@@ -196,7 +197,7 @@
     if (timeUp()) return show('rest');
     const t = round.daily ? round.order[round.i] : round.topic;
     const stage = rec(player, t).stage;
-    for (let k = 0; k < 6; k++) { q = round.days ? DAYSQ.make(round.steps[round.i], DAYSQ.todayIndex()) : Q.make(t, stage); const key = JSON.stringify([q.prompt, q.visual, q.answer]); if (key !== lastKey) { lastKey = key; break; } }
+    for (let k = 0; k < 6; k++) { q = round.cars ? CARSQ.make(round.steps[round.i]) : round.days ? DAYSQ.make(round.steps[round.i], DAYSQ.todayIndex()) : Q.make(t, stage); const key = JSON.stringify([q.prompt, q.visual, q.answer]); if (key !== lastKey) { lastKey = key; break; } }
     tries = 0; locked = false; counted = 0; qToken++;
     $('prompt').textContent = q.prompt;
     nextBtn.hidden = true;
@@ -327,6 +328,10 @@
         <div class="shop-pay"><small>You pay</small>${Art.money(V.cur, V.paid)}</div></div>`);
     } else if (V.type === 'trace') {
       renderTrace(v, V);
+    } else if (V.type === 'car') {
+      const b = CARSQ.byId(V.brand), btn = el('button', 'vcar', CarArt.car(b, { badge: V.badge }));
+      btn.setAttribute('aria-label', V.badge ? 'Hear the name' : 'Car picture'); btn.onclick = () => { if (V.badge) Voice.say([CARSQ.clip(b)]); };
+      v.append(btn);
     } else if (['missing', 'dayseq', 'ytt', 'week', 'arrange', 'sort'].includes(V.type)) {
       renderDaysVisual(v, V);
     } else if (V.type === 'letter') {
@@ -382,6 +387,9 @@
       else if (o.kind === 'money') b.innerHTML = Art.money(o.cur, o.v);
       else if (o.kind === 'letter' || o.kind === 'word') { b.textContent = o.label; b.classList.add(o.kind); }
       else if (o.kind === 'pic') b.innerHTML = Art.pic(o.value);
+      else if (o.kind === 'cword') { b.textContent = o.label; b.classList.add('cword'); }
+      else if (o.kind === 'car') b.innerHTML = CarArt.car(CARSQ.byId(o.value), { badge: false });
+      else if (o.kind === 'flag') { b.innerHTML = CarArt.flag(o.value) + `<span>${o.label}</span>`; b.classList.add('flagopt'); }
       else if (o.kind === 'dword' || o.kind === 'letters') { b.textContent = o.label; b.classList.add(o.kind); }
       else if (o.kind === 'dtype') { b.innerHTML = Art.pic(o.value === 'school' ? 'school' : 'house') + `<span>${o.label}</span>`; b.classList.add('dtype'); }
       else if (o.kind === 'amount') { b.textContent = o.label; b.classList.add('amt', 'k' + (i % 4)); }
@@ -421,6 +429,7 @@
     fillMissing();
     let gotSticker = false;
     if (first) { if (!recorded) recordFirst(true); round.score++; round.streak++; gotSticker = addStar(); flyStar(btn); }
+    if (first && q.topic === 'cars') { const cp = carsProg(player); cp.correct++; if (!cp.known.includes(q.brand)) cp.known.push(q.brand); save(); }
     else round.streak = 0;
     round.results[round.i] = first ? 'ok' : 'miss';
     renderDots();
@@ -499,9 +508,10 @@
     if (suggest) words.push('song_break');
     document.querySelector('#done .trophy').innerHTML = Art.obj('trophy');
     if (round.days && round.days.level) words.push(...daysLevelDone(round.days.level, pctD >= 0.9 ? 3 : pctD >= 0.6 ? 2 : 1));
+    if (round.cars) words.push(...carsRoundDone(round.cars.game, pctD >= 0.9 ? 3 : pctD >= 0.6 ? 2 : 1));
     Voice.say(words);
   }
-  $('againBtn').addEventListener('click', () => { Voice.sfx('tap'); startRound(round.days || round.topic); });
+  $('againBtn').addEventListener('click', () => { Voice.sfx('tap'); startRound(round.cars || round.days || round.topic); });
 
 
   /* ---------- Song time ---------- */
@@ -1059,6 +1069,89 @@
   };
   $('certPrint').addEventListener('click', () => { try { window.print(); } catch (e) {} });
 
+
+  /* ================= Car brands ================= */
+  function carsProg(p) { return p.carsProg || (p.carsProg = { heard: [], countries: [], known: [], correct: 0, rounds: 0, best: {}, ach: [] }); }
+  function achSVG(i, on) {
+    const C = ['#3cc47c', '#2fa8ff', '#ff8a3d', '#8b5cf6', '#ff5a5f', '#ffc928'][i];
+    return `<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44" fill="${on ? C : '#e6ebf2'}" stroke="${on ? '#fff' : '#cfd8e6'}" stroke-width="6"/>
+      <path d="M22 58l6-14c2-4 5-6 9-6h26c4 0 7 2 9 6l6 14v10H22z" fill="#fff"/><circle cx="34" cy="68" r="7" fill="#2b2f36"/><circle cx="66" cy="68" r="7" fill="#2b2f36"/>
+      <polygon points="50,14 54,24 65,24 56,30 60,40 50,34 40,40 44,30 35,24 46,24" fill="${on ? '#fff' : '#cfd8e6'}"/></svg>`;
+  }
+  function checkCarAch() {             // returns true if a new achievement was earned
+    const cp = carsProg(player); let got = false;
+    CARSQ.ACHIEVEMENTS.forEach(a => { if (!cp.ach.includes(a.id) && a.test(cp)) { cp.ach.push(a.id); got = true; toast('New achievement: ' + a.name + '!'); } });
+    if (got) { save(); Voice.sfx('levelup'); }
+    return got;
+  }
+  function renderCarsPanel() {
+    const P = $('carsPanel'), cp = carsProg(player), N = CARSQ.BRANDS.length;
+    P.innerHTML = `<div class="card cprog"><h3>Cars you know: ${cp.known.length} of ${N}</h3><div class="meter"><i style="width:${cp.known.length / N * 100}%"></i></div>
+        <div class="ach">${CARSQ.ACHIEVEMENTS.map((a, i) => `<div class="${cp.ach.includes(a.id) ? '' : 'off'}" title="${a.name}">${achSVG(i, cp.ach.includes(a.id))}<span>${a.name}</span></div>`).join('')}</div></div>
+      <h3 class="sect">Play</h3><div class="topic-grid" id="cPlay"></div>
+      <h3 class="sect">Learn by country</h3><div id="cLearn"></div>`;
+    const tile = (label, icon, colour, fn) => { const b = el('button', 'tile dtile', icon + `<span>${label}</span>`); b.style.setProperty('--tc', colour); b.style.setProperty('--tc-d', shade(colour)); b.onclick = () => { Voice.sfx('tap'); fn(); }; return b; };
+    const carIcon = (id, badge) => `<div class="ticon" style="display:grid;place-items:center">${CarArt.car(CARSQ.byId(id), { badge })}</div>`;
+    const by = id => CARSQ.byId(id);
+    $('cPlay').append(
+      tile('Listen & repeat', carIcon('mini', false), '#2fa8ff', () => openCarCard(0, true)),
+      tile('Guess the car', carIcon('ferrari', false), '#ff5a5f', () => startCars({ cars: true, game: 'guess' })),
+      tile('Match the badge', carIcon('volvo', true), '#8b5cf6', () => startCars({ cars: true, game: 'badge' })),
+      tile('Listen & find', carIcon('jeep', false), '#3cc47c', () => startCars({ cars: true, game: 'listen' })),
+      tile('Country challenge', `<div class="ticon" style="display:grid;place-items:center;gap:4px;grid-template-columns:1fr 1fr">${['uk', 'japan', 'ghana', 'italy'].map(f => CarArt.flag(f)).join('')}</div>`, '#ff8a3d', () => startCars({ cars: true, game: 'country' })),
+      tile('Mixed challenge', carIcon('lamborghini', false), '#f0a400', () => startCars({ cars: true, game: 'mix' })));
+    const L = $('cLearn');
+    CARSQ.COUNTRIES.forEach(c => {
+      const list = CARSQ.BRANDS.filter(b => b.group === c.id);
+      const head = el('div', 'ctry', (c.id === 'other' ? '' : CarArt.flag(c.id)) + `<h3>${c.name}</h3>`);
+      const g = el('div', 'cgrid');
+      list.forEach(b => {
+        const bt = el('button', 'cbtn', CarArt.car(b, { badge: false }) + `<span>${esc(b.name)}</span>` + (cp.known.includes(b.id) ? Art.icon('star', 'known') : ''));
+        bt.setAttribute('aria-label', b.name);
+        bt.onclick = () => { Voice.sfx('tap'); const cpp = carsProg(player); if (!cpp.countries.includes(c.id)) { cpp.countries.push(c.id); save(); } openCarCard(CARSQ.BRANDS.indexOf(b), false); };
+        g.append(bt);
+      });
+      L.append(head, g);
+    });
+  }
+  const esc = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+  function startCars(spec) {
+    const steps = CARSQ.plan(spec.game);
+    round = { topic: 'cars', cars: spec, steps, total: steps.length, i: 0, score: 0, streak: 0, results: [] };
+    $('playStars').innerHTML = starHTML(player.stars);
+    menuTab = 'cars'; show('play'); Voice.state.gb = true;
+    nextQuestion('intro_cars');
+  }
+  function carsRoundDone(game, stars) {
+    const cp = carsProg(player); cp.rounds++; cp.best[game] = Math.max(cp.best[game] || 0, stars); save();
+    return checkCarAch() ? ['c_badge'] : [];
+  }
+  /* Car card: picture, name, country and flag, pronunciation guide, normal and slow audio */
+  let ccIdx = 0, ccAuto = false;
+  function openCarCard(i, auto) { ccIdx = i; ccAuto = auto; drawCarCard(); $('carCard').hidden = false; hearCar(false); }
+  function drawCarCard() {
+    const b = CARSQ.BRANDS[ccIdx];
+    $('ccPic').innerHTML = CarArt.car(b, { badge: true });
+    $('ccName').textContent = b.name;
+    $('ccFrom').innerHTML = CarArt.flag(b.flag) + `<span>comes from ${CARSQ.FLAG_NAMES[b.flag].replace(/^United/, 'the United').replace(/^Czech/, 'the Czech')}</span>`;
+    $('ccGuide').textContent = b.say;
+    $('ccSayIt').hidden = true; $('ccPos').textContent = `${ccIdx + 1} of ${CARSQ.BRANDS.length}`;
+    const cp = carsProg(player); if (!cp.heard.includes(b.id)) { cp.heard.push(b.id); save(); }
+  }
+  function hearCar(slow) {
+    const b = CARSQ.BRANDS[ccIdx], c = CARSQ.clip(b);
+    Voice.state.gb = true; $('ccSayIt').hidden = true;
+    const items = slow ? [{ id: c + '_slow', gap: 0.5 }] : [{ id: c, gap: 0.5 }, { id: 'c_comes_from', gap: 0.15 }, { id: 'cc_' + b.flag, gap: 0.7 }, { id: c, gap: 0.5 }];
+    items.push({ id: 'd_say_it', onStart: () => { $('ccSayIt').hidden = false; } });
+    Voice.say(items).then(ok => { if (ok && ccAuto && !$('carCard').hidden) setTimeout(() => { if (ccAuto && !$('carCard').hidden) { ccIdx = (ccIdx + 1) % CARSQ.BRANDS.length; drawCarCard(); hearCar(false); } }, 2500); });
+    checkCarAch();
+  }
+  $('ccHear').onclick = () => { ccAuto = false; hearCar(false); };
+  $('ccSlow').onclick = () => { ccAuto = false; hearCar(true); };
+  $('ccPrev').onclick = () => { ccAuto = false; ccIdx = (ccIdx + CARSQ.BRANDS.length - 1) % CARSQ.BRANDS.length; drawCarCard(); hearCar(false); };
+  $('ccNext').onclick = () => { ccAuto = false; ccIdx = (ccIdx + 1) % CARSQ.BRANDS.length; drawCarCard(); hearCar(false); };
+  $('ccClose').onclick = () => { ccAuto = false; $('carCard').hidden = true; Voice.stop(); if (current === 'menu' && menuTab === 'cars') renderCarsPanel(); };
+
   /* ---------- Grown-ups area (behind a simple sum) ---------- */
   // In-app yes/no dialog (system confirm() pop-ups are blocked in some hosts)
   function ask(text) {
@@ -1109,6 +1202,8 @@
       c.append(el('table', null, `<tr><th>Skill</th><th>Level</th><th>Answered</th><th>Right first time</th></tr>${rows}`));
       c.append(skillsBox(p));
       const dpg = daysProg(p), done = Object.keys(dpg.stars).length;
+      const cpg = carsProg(p);
+      c.append(el('p', 'muted', `Car brands: ${cpg.known.length} of ${CARSQ.BRANDS.length} known · achievements: ${cpg.ach.length ? cpg.ach.map(a => CARSQ.ACHIEVEMENTS.find(x => x.id === a).name).join(', ') : 'none yet'}`));
       c.append(el('p', 'muted', `Days of the week: ${done} of 5 levels complete${dpg.badges.length ? ' · badges: ' + dpg.badges.join(', ') : ''}${dpg.cert ? ' · certificate earned ' + new Date(dpg.cert).toLocaleDateString('en-GB') : ''}`));
       const act = el('div', 'actions');
       const sel = el('select', null, [3, 4, 5, 6, 7].map(n => `<option value="${n}"${n === p.age ? ' selected' : ''}>Age ${n}</option>`).join(''));

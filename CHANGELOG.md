@@ -8,6 +8,15 @@ Version numbers follow **MAJOR.MINOR.PATCH**:
 
 The version is shown at the bottom of the start screen and of the grown-ups area.
 
+## 2.6.0 (28 December 2026)
+- New **Car brands** module, on a fourth menu tab (Maths / Phonics / Days / Cars).
+  - **44 brands in 9 groups**: Germany, Japan, United States, United Kingdom, Italy, France, Sweden, South Korea, and other countries (Škoda, SEAT, BYD, Tata and Kantanka from Ghana), each with its national flag.
+  - **Learning cards**: an original illustration of the brand's typical kind of car, a name badge, the country and flag, a child-friendly pronunciation guide ("POR-shuh"), and Listen and Slowly buttons followed by "Now you say it!".
+  - **Activities**: Learn by country, Listen & repeat (goes through every brand by itself), Guess the car, Match the badge, Listen & find, Country challenge (tap the right flag) and a Mixed challenge.
+  - **Progress**: stars, "Cars you know" progress bar, six achievements (First drive, Super listener, World explorer, Car spotter, Flag expert, Car champion), saved on the device and shown in the grown-ups report.
+  - **Authentic pronunciations** in the British voice, built from exact sound symbols (Porsche, Peugeot, Hyundai, Koenigsegg, Škoda…), with normal and slow versions (113 new clips).
+  - Pictures are original drawings and the logo is replaced by a plain name badge: real logos and photos are trademarked or copyrighted, and kids' app stores refuse them without permission. Picture questions never show two cars of the same style, so they are always fair.
+
 ## 2.5.0 (22 December 2026)
 Voice quality for Phonics and Days of the week (British voice):
 - **Voice choice checked by measurement.** All 8 British voices in the Kokoro model were scored with Microsoft's DNSMOS speech-quality model. None beat the current voice (bf_emma) by a meaningful margin (overall 3.25 to 3.42), so it stays, which also keeps the letter sounds already approved by ear.
